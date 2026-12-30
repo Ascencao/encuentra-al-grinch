@@ -32,7 +32,7 @@
 7. **Fin de partida (`GAME_OVER`):** Cinemática final (`ResultCinematicOverlay.tsx`) indicando equipo ganador y causa exacta (`winReason`).
 
 ## 4. Catálogo de Palabras Secretas (`SECRET_WORD_CATALOG`)
-El juego incluye **5 categorías** predefinidas (`Comida navideña`, `Árbol de Navidad`, `Polo Norte`, `Regalos típicos`, `Navidad en la oficina`) con 24 palabras en total, más soporte para categoría y palabra personalizada del anfitrión.
+El juego incluye **8 categorías** predefinidas (`Comida navideña`, `Árbol de Navidad`, `Polo Norte`, `Regalos típicos`, `Navidad en la oficina`, `Invierno y nieve`, `Películas y música navideña`, `Tradiciones de fin de año`) con **48 palabras** en total, más soporte para categoría y palabra personalizada del anfitrión.
 
-## 5. Pendientes de Pulido Narrativo — Trazabilidad en TepuyDesk
-* **Card `#1047` (`F3.4`):** Unificar tildes, tono y puntuación de mensajes de error de servidor (`GameEngine.ts`, `index.ts`) y ampliar `SECRET_WORD_CATALOG` con más categorías y palabras para mejorar rejugabilidad.
+## 5. Estado de Pulido Narrativo — Trazabilidad en TepuyDesk
+* **Card `#1047` (`F3.4`):** Mensajes de error de servidor auditados/unificados en `GameEngine.ts` e `index.ts` y `SECRET_WORD_CATALOG` ampliado de 5 categorías (24 palabras) a 8 categorías (48 palabras).

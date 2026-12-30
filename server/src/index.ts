@@ -31,43 +31,44 @@ import { sanitizeStateForPlayer } from './game/Sanitizer';
 import { RoomStore } from './store/RoomStore';
 
 const PORT = Number(process.env.PORT || 3000);
-const app = express();
-const httpServer = http.createServer(app);
-const io = new Server(httpServer, {
-  pingInterval: 10_000,
-  pingTimeout: 8_000,
-  cors: {
-    origin: true,
-    methods: ['GET', 'POST']
-  }
-});
-
-const store = new RoomStore();
 
 interface SocketMeta {
   roomCode: string;
   playerId: string;
 }
 
-const socketMeta = new Map<string, SocketMeta>();
-const socketActionTimestamps = new Map<string, Map<string, number>>();
-
-function isRateLimited(socketId: string, action: string, minIntervalMs: number): boolean {
-  const now = Date.now();
-  let actions = socketActionTimestamps.get(socketId);
-  if (!actions) {
-    actions = new Map<string, number>();
-    socketActionTimestamps.set(socketId, actions);
-  }
-  const last = actions.get(action) || 0;
-  if (now - last < minIntervalMs) return true;
-  actions.set(action, now);
-  return false;
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+export function createGameServer() {
+  const app = express();
+  const httpServer = http.createServer(app);
+  const io = new Server(httpServer, {
+    pingInterval: 10_000,
+    pingTimeout: 8_000,
+    cors: {
+      origin: true,
+      methods: ['GET', 'POST']
+    }
+  });
+
+  const store = new RoomStore();
+  const socketMeta = new Map<string, SocketMeta>();
+  const socketActionTimestamps = new Map<string, Map<string, number>>();
+
+  function isRateLimited(socketId: string, action: string, minIntervalMs: number): boolean {
+    const now = Date.now();
+    let actions = socketActionTimestamps.get(socketId);
+    if (!actions) {
+      actions = new Map<string, number>();
+      socketActionTimestamps.set(socketId, actions);
+    }
+    const last = actions.get(action) || 0;
+    if (now - last < minIntervalMs) return true;
+    actions.set(action, now);
+    return false;
+  }
 
 function broadcastRoomState(roomCode: string): void {
   const room = store.getRoom(roomCode);
@@ -385,7 +386,7 @@ io.on('connection', (socket) => {
     (text: string, ack?: (res: { ok: boolean; error?: string }) => void) => {
       const meta = socketMeta.get(socket.id);
       if (!meta) {
-        ack?.({ ok: false, error: 'Reconectando con la sala. Intenta enviar de nuevo.' });
+        ack?.({ ok: false, error: 'Reconectando con la sala. Intenta de nuevo.' });
         return;
       }
       const room = store.getRoom(meta.roomCode);
@@ -555,64 +556,81 @@ io.on('connection', (socket) => {
   });
 });
 
-// Watchdog: guarantees every active phase advances as soon as timer hits 0:00
-setInterval(() => {
-  const now = Date.now();
-  for (const room of store.listRooms()) {
-    if (
-      room.phaseEndsAt &&
-      room.phase !== 'LOBBY' &&
-      room.phase !== 'GAME_OVER' &&
-      now >= room.phaseEndsAt
-    ) {
-      advancePhase(room, now);
-      syncRoomTimer(room.code);
-      broadcastRoomState(room.code);
+  // Watchdog: guarantees every active phase advances as soon as timer hits 0:00
+  const watchdogTimer = setInterval(() => {
+    const now = Date.now();
+    for (const room of store.listRooms()) {
+      if (
+        room.phaseEndsAt &&
+        room.phase !== 'LOBBY' &&
+        room.phase !== 'GAME_OVER' &&
+        now >= room.phaseEndsAt
+      ) {
+        advancePhase(room, now);
+        syncRoomTimer(room.code);
+        broadcastRoomState(room.code);
+      }
     }
-  }
-}, 500);
+  }, 500);
 
-// Periodic in-memory garbage collection for inactive (30 min) or empty (1 min) rooms
-setInterval(() => {
-  const expiredCodes = store.purgeExpiredRooms(Date.now());
-  for (const code of expiredCodes) {
-    io.to(code).emit('room:closed', {
-      reason: 'La sala se cerró tras 30 minutos de inactividad.'
+  // Periodic in-memory garbage collection for inactive (30 min) or empty (1 min) rooms
+  const gcTimer = setInterval(() => {
+    const expiredCodes = store.purgeExpiredRooms(Date.now());
+    for (const code of expiredCodes) {
+      io.to(code).emit('room:closed', {
+        reason: 'La sala se cerró tras 30 minutos de inactividad.'
+      });
+    }
+  }, 30_000);
+
+  // Health endpoint
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, activeRooms: store.getRoomCount() });
+  });
+
+  // Serve compiled frontend from single port in production/start mode
+  const clientDistCandidates = [
+    path.resolve(process.cwd(), 'client/dist'),
+    path.resolve(__dirname, '../../../client/dist')
+  ];
+  const clientDistDir = clientDistCandidates.find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+
+  if (clientDistDir) {
+    app.use(
+      express.static(clientDistDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-store');
+          }
+        }
+      })
+    );
+    app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      if (req.path !== '/' && req.path !== '/index.html') {
+        res.status(404);
+      }
+      res.sendFile(path.join(clientDistDir, 'index.html'));
     });
   }
-}, 30_000);
 
-// Health endpoint
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, activeRooms: store.getRoomCount() });
-});
-
-// Serve compiled frontend from single port in production/start mode
-const clientDistCandidates = [
-  path.resolve(process.cwd(), 'client/dist'),
-  path.resolve(__dirname, '../../../client/dist')
-];
-const clientDistDir = clientDistCandidates.find((dir) => fs.existsSync(path.join(dir, 'index.html')));
-
-if (clientDistDir) {
-  app.use(
-    express.static(clientDistDir, {
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith('index.html')) {
-          res.setHeader('Cache-Control', 'no-store');
-        }
-      }
-    })
-  );
-  app.get('*', (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.path !== '/' && req.path !== '/index.html') {
-      res.status(404);
+  const close = async (): Promise<void> => {
+    clearInterval(watchdogTimer);
+    clearInterval(gcTimer);
+    for (const room of store.listRooms()) {
+      store.clearPhaseTimer(room.code);
     }
-    res.sendFile(path.join(clientDistDir, 'index.html'));
-  });
+    await new Promise<void>((resolve) => {
+      io.close(() => resolve());
+    });
+  };
+
+  return { app, httpServer, io, store, close };
 }
 
-httpServer.listen(PORT, () => {
-  console.log(`[Encuentra al Grinch] Servidor en http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  const { httpServer } = createGameServer();
+  httpServer.listen(PORT, () => {
+    console.log(`[Encuentra al Grinch] Servidor en http://localhost:${PORT}`);
+  });
+}

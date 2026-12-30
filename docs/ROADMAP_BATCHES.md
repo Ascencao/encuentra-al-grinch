@@ -1,6 +1,6 @@
 # Roadmap de Ejecución por Lotes (Regla de 10 Features + Demo Local)
 
-**Versión:** 1.1 (Actualizada con seguimiento vivo en checklists de `#1025` y cards `#1046`–`#1049`)  
+**Versión:** 1.2 (Actualizada al cierre de Lote 2 — Pre-Release)  
 **Propietario:** `game-producer`  
 **Épica y Tablero de Seguimiento Maestro:** **`#1025`** en Board 60 (`Equipo de Desarrollo`)
 
@@ -17,22 +17,22 @@ Cada vez que una subtarea pasa a `FINISH` (o se entrega un lote), el orquestador
 
 ## 2. Estado de Lotes y Cards Vinculadas (24 Subtareas Totales)
 
-### Lote 0 — Infraestructura y Preproducción (7 cards)
+### Lote 0 — Infraestructura y Preproducción (7 cards — `FINISH`)
 | Card | Código | Perfil | Estado actual |
 | :--- | :--- | :--- | :--- |
 | `#1026` | `F0.1` | Sistema | `FINISH` (aprobada) |
 | `#1027` | `F0.2` | Sistema | `FINISH` (aprobada) |
 | `#1028` | `F0.3` | `devops-cloud-engineer` | `FINISH` (aprobada) |
-| `#1029` | `F1.1` | `game-designer` + `narrative-designer` | En iteración (`GDD` + `NARRATIVE` actualizados) |
-| `#1030` | `F1.2` | `pixel-artist-level-designer` + `ui-ux-designer` | En iteración (`VISUAL_STYLE_GUIDE` + `wireframes-visual.html`) |
-| `#1031` | `F1.3` | `backend` + `frontend` + `game-producer` | En iteración (`TECH_CONTRACT` + checklists en `#1025`) |
-| **`#1032`** | **`F1.4`** | **GATE HUMANO (Rodmaru)** | `TO REVIEW` — Aprobación de Preproducción |
+| `#1029` | `F1.1` | `game-designer` + `narrative-designer` | `FINISH` (aprobada) |
+| `#1030` | `F1.2` | `pixel-artist-level-designer` + `ui-ux-designer` | `FINISH` (aprobada) |
+| `#1031` | `F1.3` | `backend` + `frontend` + `game-producer` | `FINISH` (aprobada) |
+| **`#1032`** | **`F1.4`** | **GATE HUMANO (Rodmaru)** | `FINISH` (aprobada) |
 
-### Lote 1 — Fases 2, 3 y 4 (10 features exactas + 1 Demo Local)
-Desbloqueado tras aprobar `#1032` (`F1.4`):
-1. `#1033` (`F2.1`) — Alineación de servidor WebSocket con contrato técnico (y retiro opcional de `spectator:emoji`).
-2. `#1034` (`F2.2`) — Validación de partida jugable completa y ajuste de flujo.
-3. `#1046` (`F2.3`) — Restringir adivinanza de palabra del Grinch exclusivamente a `NIGHT_ACTIONS`.
+### Lote 1 — Fases 2, 3 y 4 (10 features exactas + 1 Demo Local — `FINISH`)
+Aprobado completo (`11/11` en `FINISH`):
+1. `#1033` (`F2.1`) — Alineación de servidor WebSocket con contrato técnico y retiro definitivo de `spectator:emoji`.
+2. `#1034` (`F2.2`) — Validación de partida jugable completa y ajuste de flujo (`B-01`–`B-06`).
+3. `#1046` (`F2.3`) — Ventana `grinch:guessWord` en `DAY_DEBATE` y `NIGHT_ACTIONS` con derrota instantánea al fallar.
 4. `#1035` (`F3.1`) — Refinamiento de aldea 2D, spritesheets, rasgos y animaciones `2px × 2px`.
 5. `#1036` (`F3.2`) — Pulido de UI opaca responsive, storytelling y manual.
 6. `#1037` (`F3.3`) — Catálogo SFX retro en `SoundEngine.ts` + mute/volumen persistente en `localStorage`.
@@ -40,14 +40,14 @@ Desbloqueado tras aprobar `#1032` (`F1.4`):
 8. `#1049` (`F3.6`) — UX móvil (teclado virtual en chat/pistas), acceso rápido a audio y anti doble clic en UI.
 9. `#1038` (`F4.1`) — Endurecimiento anti-trampa, validación runtime de payloads, anti doble clic en servidor y TTL 30 min.
 10. `#1039` (`F4.2`) — Integración final de arte, foco deslizante, UI definitiva y audio en Canvas 2D.
-* **Gate Demo:** **`#1040` (`F4.3`) — DEMO LOCAL Lote 1** (`http://localhost:3000`) para validación de Rodmaru y `git push` manual.
+* **Gate Demo:** **`#1040` (`F4.3`) — DEMO LOCAL Lote 1** — `FINISH` (aprobada).
 
-### Lote 2 — Pulido Narrativo, Fase 5 QA y Demo Pre-Release (3 cards IA + 1 Demo)
+### Lote 2 — Pulido Narrativo, Fase 5 QA y Demo Pre-Release (`TO REVIEW`)
 Desbloqueado tras validar `#1040` (`F4.3`):
-1. `#1047` (`F3.4`) — Unificar mensajes de error de servidor y ampliar catálogo de palabras secretas.
-2. `#1041` (`F5.1`) — Suite automatizada de integración Socket.IO y casos borde.
-3. `#1042` (`F5.2`) — Pruebas E2E en navegador móvil/escritorio y reporte de balance.
-* **Gate Demo:** **`#1043` (`F5.3`) — Correcciones finales + DEMO LOCAL Lote 2 (Pre-Release)** para validación y `git push` manual.
+1. `#1047` (`F3.4`) — Unificar mensajes de error de servidor y ampliar catálogo a 8 categorías / 48 palabras.
+2. `#1041` (`F5.1`) — Suite automatizada de integración Socket.IO y casos borde (`27/27` tests en verde).
+3. `#1042` (`F5.2`) — Pruebas E2E en navegador móvil/escritorio y `docs/QA_BALANCE_REPORT.md`.
+* **Gate Demo:** **`#1043` (`F5.3`) — Corrección a11y + DEMO LOCAL Lote 2 (Pre-Release)** en `http://localhost:3001` para validación y `git push` manual.
 
 ### Lote 3 — Fase 6 Release (1 card IA + 1 Smoke Test / Cierre)
 Desbloqueado tras aprobar `#1043` (`F5.3`):

@@ -62,23 +62,35 @@ export interface SecretCategoryPack {
 export const SECRET_WORD_CATALOG: SecretCategoryPack[] = [
   {
     category: 'Comida navideña',
-    words: ['Pan dulce', 'Turrón', 'Chocolate caliente', 'Galletas de jengibre', 'Vitel toné']
+    words: ['Pan dulce', 'Turrón', 'Chocolate caliente', 'Galletas de jengibre', 'Vitel toné', 'Budín inglés']
   },
   {
     category: 'Árbol de Navidad',
-    words: ['Estrella', 'Guirnalda', 'Esferas', 'Luces enredadas', 'Muérdago']
+    words: ['Estrella', 'Guirnalda', 'Esferas', 'Luces enredadas', 'Muérdago', 'Pesebre']
   },
   {
     category: 'Polo Norte',
-    words: ['Trineo', 'Chimenea', 'Fábrica de juguetes', 'Lista de regalos', 'Tormenta de nieve']
+    words: ['Trineo', 'Chimenea', 'Fábrica de juguetes', 'Lista de regalos', 'Tormenta de nieve', 'Reno Rodolfo']
   },
   {
     category: 'Regalos típicos',
-    words: ['Medias', 'Perfume', 'Juego de mesa', 'Taza', 'Buzo navideño']
+    words: ['Medias', 'Perfume', 'Juego de mesa', 'Taza', 'Buzo navideño', 'Bufanda']
   },
   {
     category: 'Navidad en la oficina',
-    words: ['Amigo invisible', 'Brindis de fin de año', 'Vacaciones', 'Caja navideña']
+    words: ['Amigo invisible', 'Brindis de fin de año', 'Vacaciones', 'Caja navideña', 'Mensaje fuera de oficina', 'Cierre de sprint']
+  },
+  {
+    category: 'Invierno y nieve',
+    words: ['Muñeco de nieve', 'Trineo de madera', 'Patines de hielo', 'Cabaña nevada', 'Copo de nieve', 'Fogata']
+  },
+  {
+    category: 'Películas y música navideña',
+    words: ['Villancico', 'Campanas', 'Mi pobre angelito', 'El Cascanueces', 'Coro navideño', 'Noche de paz']
+  },
+  {
+    category: 'Tradiciones de fin de año',
+    words: ['Medianoche', 'Fuegos artificiales', 'Deseos de año nuevo', 'Sidra', 'Mesa familiar', 'Carta a Santa']
   }
 ];
 

@@ -145,7 +145,12 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-px-ink/90">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-px-ink/90"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rules-modal-title"
+    >
       <div className="flex flex-col w-full max-w-2xl max-h-[94vh]">
         {/* TOP-LEFT MANILA FOLDER TAB + MOBILE HORIZONTAL DIVIDER TABS */}
         <div className="flex items-end justify-between gap-2 pl-2 pr-1 sm:pr-11">
@@ -153,7 +158,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onClose }) => {
             className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#ffe278] text-[#2a1828] font-bold text-xs sm:text-sm uppercase tracking-wider border-[3px] border-b-0 border-[#2a1828]"
             style={{ boxShadow: 'inset 2px 2px 0 #fff7c2' }}
           >
-            <span>Manual del Polo Norte</span>
+            <span id="rules-modal-title">Manual del Polo Norte</span>
           </div>
 
           <button
