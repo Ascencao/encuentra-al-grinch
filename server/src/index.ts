@@ -31,6 +31,8 @@ const PORT = Number(process.env.PORT || 3000);
 const app = express();
 const httpServer = http.createServer(app);
 const io = new Server(httpServer, {
+  pingInterval: 10_000,
+  pingTimeout: 8_000,
   cors: {
     origin: true,
     methods: ['GET', 'POST']

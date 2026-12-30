@@ -186,9 +186,86 @@ export const LobbyOverlay: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
 
+  // Local draft inputs so typing (including spaces & erasing numbers) is 100% fluid without server echo overwrites
+  const [draftCategory, setDraftCategory] = useState(room?.settings.customCategory ?? '');
+  const [draftWord, setDraftWord] = useState(room?.settings.customWord ?? '');
+  const [draftClues, setDraftClues] = useState(String(room?.settings.cluesSeconds ?? 45));
+  const [draftDebate, setDraftDebate] = useState(String(room?.settings.debateSeconds ?? 90));
+  const [draftNight, setDraftNight] = useState(String(room?.settings.nightSeconds ?? 45));
+  const focusedFieldRef = React.useRef<string | null>(null);
+  const debounceRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    if (!room) return;
+    if (focusedFieldRef.current !== 'category') setDraftCategory(room.settings.customCategory);
+    if (focusedFieldRef.current !== 'word') setDraftWord(room.settings.customWord);
+    if (focusedFieldRef.current !== 'clues') setDraftClues(String(room.settings.cluesSeconds));
+    if (focusedFieldRef.current !== 'debate') setDraftDebate(String(room.settings.debateSeconds));
+    if (focusedFieldRef.current !== 'night') setDraftNight(String(room.settings.nightSeconds));
+  }, [
+    room?.settings.customCategory,
+    room?.settings.customWord,
+    room?.settings.cluesSeconds,
+    room?.settings.debateSeconds,
+    room?.settings.nightSeconds
+  ]);
+
+  React.useEffect(
+    () => () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    },
+    []
+  );
+
   if (!room) return null;
   const me = room.players.find((p) => p.id === room.me.playerId);
   const isHost = Boolean(me?.isHost);
+
+  const clampNum = (raw: string, fallback: number, min: number, max: number) => {
+    const parsed = parseInt(raw, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.max(min, Math.min(max, parsed));
+  };
+
+  const scheduleTextSync = (nextCategory: string, nextWord: string) => {
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => {
+      void updateSettings({
+        customCategory: nextCategory.trim(),
+        customWord: nextWord.trim()
+      });
+    }, 350);
+  };
+
+  const commitTimer = (
+    field: 'cluesSeconds' | 'debateSeconds' | 'nightSeconds',
+    raw: string,
+    fallback: number,
+    min: number,
+    max: number,
+    setter: (v: string) => void
+  ) => {
+    const finalVal = clampNum(raw, fallback, min, max);
+    setter(String(finalVal));
+    if (finalVal !== fallback) {
+      void updateSettings({ [field]: finalVal });
+    }
+  };
+
+  const handleStartGame = async () => {
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    const nextClues = clampNum(draftClues, room.settings.cluesSeconds, 15, 120);
+    const nextDebate = clampNum(draftDebate, room.settings.debateSeconds, 20, 240);
+    const nextNight = clampNum(draftNight, room.settings.nightSeconds, 15, 120);
+    await updateSettings({
+      customCategory: draftCategory.trim(),
+      customWord: draftWord.trim(),
+      cluesSeconds: nextClues,
+      debateSeconds: nextDebate,
+      nightSeconds: nextNight
+    });
+    await startGame();
+  };
 
   const shareUrl = `${window.location.origin}/?sala=${room.code}`;
 
@@ -259,6 +336,23 @@ export const LobbyOverlay: React.FC = () => {
             </div>
           )}
 
+          {/* Live list of joined players so host on mobile sees arrivals immediately */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {room.players.map((p) => (
+              <span
+                key={p.id}
+                className={`px-2 py-0.5 text-xs font-bold border ${
+                  p.connected
+                    ? 'bg-px-bg border-px-border text-px-snow'
+                    : 'bg-px-bg/50 border-px-border/50 text-px-ice/60'
+                }`}
+              >
+                <span style={{ color: p.chatColor }}>●</span> {p.name}
+                {p.isHost ? ' ★' : ''}
+              </span>
+            ))}
+          </div>
+
           <div className={`${mobileSettingsOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 gap-3`}>
             <div className="pixel-subpanel p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -286,19 +380,45 @@ export const LobbyOverlay: React.FC = () => {
                 Renos, Duende y Santa reciben la palabra; el Grinch solo ve la categoría.
               </p>
               {isHost && room.settings.secretWordEnabled && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <input
                     type="text"
+                    maxLength={40}
                     placeholder="Categoría propia"
-                    value={room.settings.customCategory}
-                    onChange={(e) => void updateSettings({ customCategory: e.target.value })}
+                    value={draftCategory}
+                    onFocus={() => {
+                      focusedFieldRef.current = 'category';
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraftCategory(val);
+                      scheduleTextSync(val, draftWord);
+                    }}
+                    onBlur={() => {
+                      focusedFieldRef.current = null;
+                      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+                      void updateSettings({ customCategory: draftCategory.trim() });
+                    }}
                     className="pixel-input px-2.5 py-1.5 text-sm"
                   />
                   <input
                     type="text"
+                    maxLength={40}
                     placeholder="Palabra propia"
-                    value={room.settings.customWord}
-                    onChange={(e) => void updateSettings({ customWord: e.target.value })}
+                    value={draftWord}
+                    onFocus={() => {
+                      focusedFieldRef.current = 'word';
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraftWord(val);
+                      scheduleTextSync(draftCategory, val);
+                    }}
+                    onBlur={() => {
+                      focusedFieldRef.current = null;
+                      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+                      void updateSettings({ customWord: draftWord.trim() });
+                    }}
                     className="pixel-input px-2.5 py-1.5 text-sm"
                   />
                 </div>
@@ -313,42 +433,93 @@ export const LobbyOverlay: React.FC = () => {
                 <label className="block">
                   <span className="text-sm text-px-ice">Pistas</span>
                   <input
-                    type="number"
-                    min={15}
-                    max={120}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     disabled={!isHost}
-                    value={room.settings.cluesSeconds}
-                    onChange={(e) => void updateSettings({ cluesSeconds: Number(e.target.value) })}
+                    value={draftClues}
+                    onFocus={() => {
+                      focusedFieldRef.current = 'clues';
+                    }}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setDraftClues(digits);
+                    }}
+                    onBlur={() => {
+                      focusedFieldRef.current = null;
+                      commitTimer(
+                        'cluesSeconds',
+                        draftClues,
+                        room.settings.cluesSeconds,
+                        15,
+                        120,
+                        setDraftClues
+                      );
+                    }}
                     className="pixel-input mt-0.5 w-full px-2 py-1 text-base disabled:opacity-60"
                   />
                 </label>
                 <label className="block">
                   <span className="text-sm text-px-ice">Debate</span>
                   <input
-                    type="number"
-                    min={20}
-                    max={240}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     disabled={!isHost}
-                    value={room.settings.debateSeconds}
-                    onChange={(e) => void updateSettings({ debateSeconds: Number(e.target.value) })}
+                    value={draftDebate}
+                    onFocus={() => {
+                      focusedFieldRef.current = 'debate';
+                    }}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setDraftDebate(digits);
+                    }}
+                    onBlur={() => {
+                      focusedFieldRef.current = null;
+                      commitTimer(
+                        'debateSeconds',
+                        draftDebate,
+                        room.settings.debateSeconds,
+                        20,
+                        240,
+                        setDraftDebate
+                      );
+                    }}
                     className="pixel-input mt-0.5 w-full px-2 py-1 text-base disabled:opacity-60"
                   />
                 </label>
                 <label className="block">
                   <span className="text-sm text-px-ice">Noche</span>
                   <input
-                    type="number"
-                    min={15}
-                    max={120}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     disabled={!isHost}
-                    value={room.settings.nightSeconds}
-                    onChange={(e) => void updateSettings({ nightSeconds: Number(e.target.value) })}
+                    value={draftNight}
+                    onFocus={() => {
+                      focusedFieldRef.current = 'night';
+                    }}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setDraftNight(digits);
+                    }}
+                    onBlur={() => {
+                      focusedFieldRef.current = null;
+                      commitTimer(
+                        'nightSeconds',
+                        draftNight,
+                        room.settings.nightSeconds,
+                        15,
+                        120,
+                        setDraftNight
+                      );
+                    }}
                     className="pixel-input mt-0.5 w-full px-2 py-1 text-base disabled:opacity-60"
                   />
                 </label>
               </div>
               <p className="text-sm text-px-ice">
-                Avanza automáticamente al vencer el reloj. Roles: Grinch, Santa, Duende y Renos.
+                Pistas 15–120 s · Debate 20–240 s · Noche 15–120 s.
               </p>
             </div>
           </div>
@@ -365,7 +536,7 @@ export const LobbyOverlay: React.FC = () => {
                 </button>
                 <button
                   disabled={room.players.length < 4}
-                  onClick={() => void startGame()}
+                  onClick={() => void handleStartGame()}
                   className="pixel-btn flex items-center gap-2 px-5 py-2.5 bg-px-grinch text-px-ink font-pixelTitle text-sm font-bold uppercase disabled:opacity-40"
                 >
                   <Play className="w-4 h-4" />

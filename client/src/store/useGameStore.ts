@@ -100,11 +100,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
   initSocket: () => {
     if (get().socket) return;
     const socket = io({
-      transports: ['websocket', 'polling']
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 800,
+      reconnectionDelayMax: 4000
     });
 
-    socket.on('connect', () => {
-      set({ connected: true });
+    const syncSavedSession = () => {
       const saved = loadSession();
       const urlSala = new URLSearchParams(window.location.search).get('sala')?.trim().toUpperCase();
       if (saved && (get().room?.code === saved.code || !urlSala || saved.code === urlSala)) {
@@ -122,7 +125,26 @@ export const useGameStore = create<GameStore>((set, get) => ({
           }
         });
       }
+    };
+
+    socket.on('connect', () => {
+      set({ connected: true });
+      syncSavedSession();
     });
+
+    // Mobile browsers suspend WebSockets when switching apps (e.g., sharing invite link).
+    // Immediately reconnect & resync room state when the tab becomes visible or regains focus.
+    const handleResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        syncSavedSession();
+      }
+    };
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('online', handleResume);
 
     socket.on('disconnect', () => {
       set({ connected: false });
