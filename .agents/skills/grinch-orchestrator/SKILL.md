@@ -17,6 +17,7 @@ description: >-
    * Cuenta las features/tareas ejecutadas en el lote actual.
    * Al completar **10 features** o al cerrar una fase que requiera aprobación de plan/boceto (`F1.4`, `F4.3`, `F5.3`, `F6.2`), detiene el avance automático.
    * Ejecuta `powershell -ExecutionPolicy Bypass -File scripts/run-demo.ps1 -CheckOnly` (o modo servidor local en `http://localhost:3000`).
-5. **Reporte mínimo para Rodmaru:**
+5. **Reporte mínimo y seguimiento en Épica `#1025`:**
    * Mueve las tarjetas completadas por IA a `TO REVIEW` con comentario nativo (`add_comment`, `as_agent: true`) indicando rama local, resumen funcional y pasos breves de prueba.
+   * Actualiza los checklists maestros de progreso en la Épica `#1025` (`set_checklist_item`) cada vez que una subtarea se completa o aprueba en `FINISH`.
    * Informa a Rodmaru únicamente lo necesario para probar la Demo local y ejecutar `git push` manual.

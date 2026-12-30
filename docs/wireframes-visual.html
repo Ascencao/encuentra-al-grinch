@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bocetos Visuales UI/UX — Encuentra al Grinch (Pixel Art 2px)</title>
+  <style>
+    :root {
+      --ink: #0e071a;
+      --bg: #150d26;
+      --surface: #21163a;
+      --surface-2: #2d1f4f;
+      --border: #4a3a73;
+      --snow: #ecf6ff;
+      --snow-muted: #bad0ea;
+      --gold: #f7c948;
+      --cyan: #3df2e6;
+      --grinch: #58ce52;
+      --santa: #e83b4a;
+      --duende: #2ec4b6;
+      --reno: #d9823b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--ink);
+      color: var(--snow);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .page { max-width: 1280px; margin: 0 auto; }
+    header {
+      background: var(--surface);
+      border: 4px solid var(--gold);
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 4px 4px 0 #000;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: 1px; text-transform: uppercase; color: var(--gold); }
+    .subtitle { margin: 4px 0 0; font-size: 13px; color: var(--snow-muted); }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      background: var(--surface);
+      color: var(--snow);
+      border: 3px solid var(--border);
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #000;
+    }
+    .tab.active, .tab:hover {
+      background: var(--gold);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+    .screen-section {
+      display: none;
+      background: var(--bg);
+      border: 4px solid var(--border);
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 6px 6px 0 #000;
+    }
+    .screen-section.active { display: block; }
+    .screen-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .screen-title h2 { margin: 0; font-size: 17px; color: var(--cyan); text-transform: uppercase; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      border: 2px solid var(--ink);
+      background: var(--gold);
+      color: var(--ink);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .frame-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 8px;
+      letter-spacing: 0.8px;
+    }
+    .desktop-frame {
+      background: #120923;
+      border: 4px solid var(--snow-muted);
+      min-height: 410px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 5px 5px 0 #000;
+    }
+    .mobile-frame {
+      width: 310px;
+      max-width: 100%;
+      margin: 0 auto;
+      background: #120923;
+      border: 4px solid var(--cyan);
+      min-height: 470px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 5px 5px 0 #000;
+    }
+    .hud-bar {
+      background: var(--surface);
+      border-bottom: 3px solid var(--ink);
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .pill {
+      padding: 3px 7px;
+      border: 2px solid var(--ink);
+      background: var(--surface-2);
+      color: var(--snow);
+    }
+    .pill.gold { background: var(--gold); color: var(--ink); }
+    .pill.cyan { background: var(--cyan); color: var(--ink); }
+    .pill.grinch { background: var(--grinch); color: var(--ink); }
+    .pill.santa { background: var(--santa); color: #fff; }
+    .pill.duende { background: var(--duende); color: var(--ink); }
+    .body-split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+    }
+    .plaza-canvas {
+      background: linear-gradient(180deg, #100822 0%, #1d1240 42%, #291c52 42%, #d6e8f8 43%, #bad0ea 100%);
+      position: relative;
+      min-height: 250px;
+      border-right: 3px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .mobile-frame .plaza-canvas {
+      border-right: none;
+      border-bottom: 3px solid var(--ink);
+      min-height: 185px;
+    }
+    .plaza-ring {
+      width: 210px;
+      height: 140px;
+      border: 4px dashed #6b7ba4;
+      background: #dcebf9;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tree {
+      width: 26px;
+      height: 38px;
+      background: var(--grinch);
+      border: 3px solid var(--ink);
+      box-shadow: inset 0 -10px 0 #26783a;
+      position: relative;
+    }
+    .tree::before {
+      content: '';
+      position: absolute;
+      top: -10px;
+      left: 6px;
+      width: 8px;
+      height: 8px;
+      background: var(--gold);
+      border: 2px solid var(--ink);
+    }
+    .sprite {
+      position: absolute;
+      width: 18px;
+      height: 26px;
+      border: 2px solid var(--ink);
+      background: #b93838;
+      box-shadow: 0 -8px 0 0 #f1c7a5;
+    }
+    .sprite.focus {
+      outline: 3px solid var(--gold);
+      box-shadow: 0 -8px 0 0 #f1c7a5, 0 0 0 6px rgba(247, 201, 72, 0.35);
+    }
+    .sprite span {
+      position: absolute;
+      top: 28px;
+      left: -14px;
+      background: var(--ink);
+      color: var(--snow);
+      font-size: 9px;
+      padding: 1px 4px;
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .side-panel {
+      background: var(--surface);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .mobile-panel {
+      background: var(--surface);
+      padding: 10px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .box {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      padding: 8px;
+    }
+    .input-mock {
+      background: var(--ink);
+      border: 2px solid var(--border);
+      color: var(--snow-muted);
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .btn-mock {
+      background: var(--gold);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      padding: 7px 10px;
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      text-align: center;
+      box-shadow: 2px 2px 0 #000;
+    }
+    .btn-mock.green { background: var(--grinch); }
+    .btn-mock.red { background: var(--santa); color: #fff; }
+    .btn-mock.cyan { background: var(--cyan); }
+    .btn-mock.ghost { background: var(--surface-2); color: var(--snow); border-color: var(--border); }
+    .overlay-center {
+      position: absolute;
+      inset: 0;
+      background: rgba(14, 7, 26, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      background: var(--surface);
+      border: 4px solid var(--gold);
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 6px 6px 0 #000;
+    }
+    .modal-head {
+      background: var(--surface-2);
+      border-bottom: 3px solid var(--ink);
+      padding: 8px 12px;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--gold);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+    .modal-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      background: var(--bg);
+      border: 2px solid var(--border);
+      font-size: 11px;
+    }
+    .chat-line { font-size: 11px; margin: 3px 0; }
+    .note-bar {
+      margin-top: 14px;
+      background: var(--surface-2);
+      border-left: 4px solid var(--cyan);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--snow-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div>
+        <h1>Encuentra al Grinch — Bocetos Visuales UI/UX (Fase 1)</h1>
+        <p class="subtitle">Estética Pixel Art 2D opaca (2px × 2px) · Escritorio y Móvil · Card #1030 (F1.2)</p>
+      </div>
+      <span class="badge">v1.1 · Sin glassmorphism</span>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" onclick="showTab('home', this)">1. Home</button>
+      <button class="tab" onclick="showTab('lobby', this)">2. Lobby</button>
+      <button class="tab" onclick="showTab('role', this)">3. Revelación Rol</button>
+      <button class="tab" onclick="showTab('day', this)">4. Pistas y Debate</button>
+      <button class="tab" onclick="showTab('night', this)">5. Noche</button>
+      <button class="tab" onclick="showTab('result', this)">6. Amanecer / Fin</button>
+      <button class="tab" onclick="showTab('rules404', this)">7. Manual y 404</button>
+    </div>
+
+    <!-- 1. HOME -->
+    <section id="tab-home" class="screen-section active">
+      <div class="screen-title">
+        <h2>1. Pantalla Inicial (HomeScreen)</h2>
+        <span class="badge">Sin sala activa</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio (1280×800)</div>
+          <div class="desktop-frame">
+            <div class="plaza-canvas" style="border-right:none; min-height:410px;">
+              <div class="plaza-ring"><div class="tree"></div></div>
+              <div class="overlay-center">
+                <div class="modal-card">
+                  <div class="modal-head"><span>Encuentra al Grinch</span><span>[?] Reglas</span></div>
+                  <div class="modal-body">
+                    <div class="input-mock">Tu nombre (máx. 24 caracteres)</div>
+                    <div class="btn-mock green">Crear nueva sala</div>
+                    <div style="text-align:center;color:var(--snow-muted);font-size:11px;">— o únete con código —</div>
+                    <div style="display:grid;grid-template-columns:1fr auto;gap:6px;">
+                      <div class="input-mock">CÓDIGO (5 letras)</div>
+                      <div class="btn-mock cyan">Entrar</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil (390×844)</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill gold">GRINCH 2D</span><span class="pill">🔊 · Reglas</span></div>
+            <div class="plaza-canvas"><div class="plaza-ring" style="width:165px;height:105px;"><div class="tree"></div></div></div>
+            <div class="mobile-panel">
+              <div class="input-mock">Tu nombre</div>
+              <div class="btn-mock green">Crear sala</div>
+              <div class="input-mock">Código de sala (ej. X7K9P)</div>
+              <div class="btn-mock cyan">Unirme a la sala</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note-bar">Canvas 2D de la aldea activo en capa base (`z-0`). Acceso directo al Manual de Reglas y sonido antes de crear o entrar a una sala.</div>
+    </section>
+
+    <!-- 2. LOBBY -->
+    <section id="tab-lobby" class="screen-section">
+      <div class="screen-title">
+        <h2>2. Sala de Espera (LobbyOverlay)</h2>
+        <span class="badge">phase: LOBBY · 4 a 20 jugadores</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio</div>
+          <div class="desktop-frame">
+            <div class="hud-bar">
+              <div><span class="pill gold">SALA: X7K9P</span> <span class="pill">6/20 JUGADORES</span></div>
+              <div><span class="pill">📋 Copiar link</span> <span class="pill">🔊</span> <span class="pill">?</span></div>
+            </div>
+            <div class="body-split">
+              <div class="plaza-canvas">
+                <div class="plaza-ring">
+                  <div class="tree"></div>
+                  <div class="sprite" style="top:-10px;left:95px;background:#b93838;"><span>Ana ★</span></div>
+                  <div class="sprite" style="bottom:-10px;left:35px;background:#2f6f4e;"><span>Bruno</span></div>
+                  <div class="sprite" style="bottom:-10px;right:35px;background:#2d577a;"><span>Carla</span></div>
+                  <div class="sprite" style="top:55px;left:-10px;background:#7c4b82;"><span>Diego</span></div>
+                </div>
+              </div>
+              <div class="side-panel">
+                <strong style="color:var(--gold);">Configuración (Anfitrión)</strong>
+                <div class="box">Palabra secreta: <strong>Activa</strong> (Aleatoria o personalizada)</div>
+                <div class="box">Tiempos: Rol 40s · Pistas 60s · Debate 90s · Noche 45s</div>
+                <div class="player-row"><span>Ana (Anfitrión)</span><span class="pill gold">LISTO</span></div>
+                <div class="player-row"><span>Bruno</span><span class="pill ghost">Expulsar</span></div>
+                <div class="btn-mock green">Iniciar Partida (mín. 4)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill gold">X7K9P</span><span class="pill">6/20</span><span class="pill">🔊 ?</span></div>
+            <div class="plaza-canvas"><div class="plaza-ring" style="width:165px;height:105px;"><div class="tree"></div></div></div>
+            <div class="mobile-panel">
+              <div class="player-row"><span>Ana ★ · Bruno · Carla · Diego</span><span>+2</span></div>
+              <div class="box">Ajustes de tiempos y palabra (colapsable)</div>
+              <div class="btn-mock green">Iniciar Partida</div>
+              <div class="btn-mock ghost">Salir de la sala</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note-bar">Si el anfitrión define palabra personalizada, el servidor impide asignarle el rol Grinch. Botón de inicio protegido contra doble clic (`#1049`).</div>
+    </section>
+
+    <!-- 3. ROLE REVEAL -->
+    <section id="tab-role" class="screen-section">
+      <div class="screen-title">
+        <h2>3. Revelación de Rol (RoleStorytellingModal)</h2>
+        <span class="badge">phase: ROLE_REVEAL · 3 pasos</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio</div>
+          <div class="desktop-frame">
+            <div class="hud-bar"><span class="pill gold">REVELACIÓN DE ROL</span><span class="pill cyan">00:34</span></div>
+            <div class="plaza-canvas" style="border-right:none;min-height:365px;">
+              <div class="overlay-center">
+                <div class="modal-card" style="border-color:var(--grinch);">
+                  <div class="modal-head" style="color:var(--grinch);"><span>Eres el Grinch</span><span>Paso 2 / 3</span></div>
+                  <div class="modal-body">
+                    <div class="box" style="border-color:var(--grinch);"><strong>Categoría secreta:</strong> Comida navideña</div>
+                    <p style="margin:0;">Atacas a un jugador cada noche. Puedes adivinar la palabra secreta únicamente en la fase <strong>Noche</strong> con tu botón dedicado.</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                      <div class="btn-mock ghost">Anterior</div>
+                      <div class="btn-mock green">Entendido (Listo)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill grinch">TU ROL</span><span class="pill cyan">00:34</span></div>
+            <div class="mobile-panel" style="justify-content:center;">
+              <div class="modal-card" style="border-color:var(--duende);">
+                <div class="modal-head" style="color:var(--duende);"><span>Eres el Duende</span><span>1/3</span></div>
+                <div class="modal-body">
+                  <div class="box"><strong>Palabra secreta:</strong> Vitel toné</div>
+                  <p style="margin:0;">Proteges a 1 jugador vivo cada noche (incluyéndote, nunca 2 rondas seguidas).</p>
+                  <div class="btn-mock cyan">Siguiente →</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. DAY CLUES & DEBATE -->
+    <section id="tab-day" class="screen-section">
+      <div class="screen-title">
+        <h2>4. Día: Pistas y Debate (DAY_CLUES / DAY_DEBATE)</h2>
+        <span class="badge">Chat con 20 colores únicos</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio</div>
+          <div class="desktop-frame">
+            <div class="hud-bar">
+              <div><span class="pill gold">RONDA 1 · DEBATE</span> <span class="pill cyan">01:12</span></div>
+              <div><span class="pill">Palabra: Vitel toné</span> <span class="pill">🔊 ?</span></div>
+            </div>
+            <div class="body-split">
+              <div class="plaza-canvas">
+                <div class="plaza-ring">
+                  <div class="tree"></div>
+                  <div class="sprite focus" style="top:-10px;left:95px;"><span>Ana</span></div>
+                  <div class="sprite" style="bottom:-10px;left:35px;background:#2f6f4e;"><span>Bruno</span></div>
+                  <div class="sprite" style="bottom:-10px;right:35px;background:#2d577a;"><span>Carla</span></div>
+                </div>
+              </div>
+              <div class="side-panel">
+                <strong style="color:var(--cyan);">Pistas enviadas</strong>
+                <div class="box"><strong>Ana:</strong> "Se sirve frío en mesa familiar"<br/><strong>Bruno:</strong> "Lleva salsa cremosa"</div>
+                <strong style="color:var(--gold);">Chat del Debate</strong>
+                <div class="box" style="flex:1;">
+                  <div class="chat-line"><span style="color:#f7c948;font-weight:700;">Ana:</span> La pista de Carla fue rara.</div>
+                  <div class="chat-line"><span style="color:#3df2e6;font-weight:700;">Carla:</span> ¡Me confundí de plato!</div>
+                </div>
+                <div class="input-mock">Escribe un mensaje... [Enviar]</div>
+                <div class="btn-mock green">Listo para la noche (3/6)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil (control de teclado en #1049)</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill gold">DEBATE R1</span><span class="pill cyan">01:12</span><span class="pill">🔊</span></div>
+            <div class="plaza-canvas"><div class="plaza-ring" style="width:165px;height:105px;"><div class="tree"></div></div></div>
+            <div class="mobile-panel">
+              <div style="display:flex;gap:4px;"><span class="pill gold">Chat</span><span class="pill">Pistas (6)</span><span class="pill">Listo ✓</span></div>
+              <div class="box" style="flex:1;">
+                <div class="chat-line"><span style="color:#f7c948;font-weight:700;">Ana:</span> Sospecho de Carla.</div>
+                <div class="chat-line"><span style="color:#3df2e6;font-weight:700;">Carla:</span> No soy el Grinch.</div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr auto;gap:6px;">
+                <div class="input-mock">Mensaje...</div>
+                <div class="btn-mock cyan">Enviar</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. NIGHT ACTIONS -->
+    <section id="tab-night" class="screen-section">
+      <div class="screen-title">
+        <h2>5. Fase Nocturna (NIGHT_ACTIONS)</h2>
+        <span class="badge">Acciones privadas + Adivinar palabra (solo Grinch)</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio (Vista del Grinch)</div>
+          <div class="desktop-frame">
+            <div class="hud-bar">
+              <div><span class="pill grinch">NOCHE · TURNO GRINCH</span> <span class="pill cyan">00:32</span></div>
+              <div><span class="pill">Categoría: Comida navideña</span></div>
+            </div>
+            <div class="body-split">
+              <div class="plaza-canvas" style="background:linear-gradient(180deg,#080412 0%,#140b2c 50%,#1f1640 100%);">
+                <div class="plaza-ring" style="background:#241c44;border-color:var(--grinch);">
+                  <div class="tree"></div>
+                  <div class="sprite focus" style="bottom:-10px;left:35px;background:#2f6f4e;"><span>Bruno [Objetivo]</span></div>
+                </div>
+              </div>
+              <div class="side-panel">
+                <strong style="color:var(--grinch);">Acción Nocturna</strong>
+                <div class="box">Objetivo seleccionado: <strong>Bruno</strong></div>
+                <div class="btn-mock red">Confirmar Ataque</div>
+                <hr style="border-color:var(--border);width:100%;" />
+                <strong style="color:var(--gold);">Adivinar Palabra (Riesgo Total)</strong>
+                <div class="input-mock">Escribe la palabra exacta...</div>
+                <div class="btn-mock">Adivinar ahora (si fallas pierdes)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil (Vista de Santa / Duende)</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill santa">NOCHE · SANTA</span><span class="pill cyan">00:32</span></div>
+            <div class="plaza-canvas" style="background:#140b2c;"><div class="plaza-ring" style="width:165px;height:105px;background:#241c44;"><div class="tree"></div></div></div>
+            <div class="mobile-panel">
+              <div class="box">Toca a un habitante en la plaza para investigarlo.</div>
+              <div class="player-row"><span>Seleccionado: <strong>Carla</strong></span><span class="pill santa">INVESTIGAR</span></div>
+              <div class="btn-mock red">Confirmar Investigación</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. MORNING & GAME OVER -->
+    <section id="tab-result" class="screen-section">
+      <div class="screen-title">
+        <h2>6. Amanecer y Fin de Partida (MORNING_NARRATION / GAME_OVER)</h2>
+        <span class="badge">Foco deslizante + Cinemática final</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Escritorio (Resultado Final)</div>
+          <div class="desktop-frame">
+            <div class="hud-bar"><span class="pill gold">FIN DE PARTIDA</span><span class="pill">RONDA 3</span></div>
+            <div class="plaza-canvas" style="border-right:none;min-height:365px;">
+              <div class="overlay-center">
+                <div class="modal-card" style="border-color:var(--cyan);max-width:440px;">
+                  <div class="modal-head" style="color:var(--cyan);"><span>¡Gana el Polo Norte!</span><span>SANTA_FOUND_GRINCH</span></div>
+                  <div class="modal-body">
+                    <div class="box">El Duende salvó a Santa y Santa atrapó al Grinch (<strong>Carla</strong>).</div>
+                    <div class="player-row"><span>Carla</span><span class="pill grinch">GRINCH</span></div>
+                    <div class="player-row"><span>Ana</span><span class="pill santa">SANTA</span></div>
+                    <div class="player-row"><span>Bruno</span><span class="pill duende">DUENDE</span></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                      <div class="btn-mock green">Volver al Lobby</div>
+                      <div class="btn-mock red">Cerrar Sala</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Móvil (Amanecer)</div>
+          <div class="mobile-frame">
+            <div class="hud-bar"><span class="pill gold">AMANECER R2</span><span class="pill cyan">00:21</span></div>
+            <div class="plaza-canvas"><div class="plaza-ring" style="width:165px;height:105px;"><div class="tree"></div><div class="sprite focus" style="top:10px;right:15px;"><span>Bruno</span></div></div></div>
+            <div class="mobile-panel">
+              <div class="box"><strong>Reporte del Polo Norte:</strong><br/>El Grinch atacó a Bruno. ¡El Duende lo salvó!</div>
+              <div class="btn-mock green">Continuar al Debate (Listo)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. RULES & 404 -->
+    <section id="tab-rules404" class="screen-section">
+      <div class="screen-title">
+        <h2>7. Manual del Polo Norte (RulesModal) y Página 404</h2>
+        <span class="badge">Carpeta con pestañas + Error 404</span>
+      </div>
+      <div class="grid">
+        <div>
+          <div class="frame-label">Manual de Reglas (Modal Carpeta Manila Pixel)</div>
+          <div class="desktop-frame" style="padding:18px;justify-content:center;align-items:center;">
+            <div class="modal-card" style="max-width:480px;border-color:#ffe278;">
+              <div class="modal-head" style="background:#ffe278;color:var(--ink);"><span>Manual del Polo Norte</span><span>[X]</span></div>
+              <div class="modal-body">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="pill grinch">Grinch</span>
+                  <span class="pill santa">Santa</span>
+                  <span class="pill duende">Duende</span>
+                  <span class="pill" style="background:var(--reno);color:#000;">Reno</span>
+                  <span class="pill gold">Rondas</span>
+                </div>
+                <div class="box">
+                  <strong>1. Roles secretos · 2. Pistas y debate · 3. Noche · 4. Amanecer · 5. Victoria</strong>
+                  <p style="margin:6px 0 0;color:var(--snow-muted);">Incluye retrato animado 2px del rol seleccionado y explicación en 3 pasos.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="frame-label">Página 404 (Ruta desconocida)</div>
+          <div class="mobile-frame" style="justify-content:center;padding:16px;">
+            <div class="modal-card" style="border-color:var(--santa);">
+              <div class="modal-head" style="color:var(--santa);"><span>Error 404</span><span>Aldea perdida</span></div>
+              <div class="modal-body">
+                <p style="margin:0;">Esta cabaña no existe en el Polo Norte.</p>
+                <div class="btn-mock gold">Volver al inicio</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.screen-section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

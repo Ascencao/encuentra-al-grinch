@@ -1,6 +1,6 @@
 # Contrato Técnico y Arquitectura — Encuentra al Grinch
 
-**Versión:** 1.0 (Auditada contra `server/src/index.ts`, `shared/types.ts`, `RoomStore.ts`)  
+**Versión:** 1.1 (Actualizada con revisión de `spectator:emoji` y trazabilidad de Punto 4 en `#1038`, `#1041`, `#1044`)  
 **Propietarios:** `backend-multiplayer-engineer` + `frontend-canvas-developer`
 
 ---
@@ -16,13 +16,13 @@
 ## 2. Endpoints HTTP
 | Método | Ruta | Respuesta actual | Notas |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | `{ "ok": true, "activeRooms": number }` | En Fase 6 (`F6.1`) se enriquecerá con uso de RAM y uptime. |
+| `GET` | `/api/health` | `{ "ok": true, "activeRooms": number }` | En `#1044` (`F6.1`) se enriquecerá con `uptimeSec` y `memoryMb`. |
 | `GET` | `/` y `/index.html` | `200 OK` (`Cache-Control: no-store`) | SPA principal. |
 | `GET` | `*` (rutas desconocidas) | `404 Not Found` (`index.html`) | Renderiza `NotFoundPage`. |
 
 ## 3. Contrato de Eventos Socket.IO
 
-### 3.1. Eventos Cliente → Servidor (14 eventos verificados)
+### 3.1. Eventos Cliente → Servidor (15 eventos activos + `disconnect`)
 | Evento | Payload | Callback `ack` | Validaciones de servidor |
 | :--- | :--- | :--- | :--- |
 | `room:create` | `{ name, settings? }` | `{ ok, session?, error? }` | Nombre obligatorio (`<= 24` chars). |
@@ -38,10 +38,8 @@
 | `day:submitClue` | `text: string` | `{ ok, error? }` | Solo `DAY_CLUES`, jugador vivo, `<= 110` chars, filtro antispoiler. |
 | `grinch:guessWord` | `guess: string` | `{ ok, won?, error? }` | Solo `NIGHT_ACTIONS`, rol `GRINCH` vivo, palabra secreta activa. |
 | `night:action` | `targetId: string \| null` | `{ ok, error? }` | Solo `NIGHT_ACTIONS`, jugador vivo, regla no auto-protegerse 2 rondas del Duende. |
-| `spectator:emoji` | `emoji: string` | `{ ok, error? }` | Solo jugador eliminado, máximo 1 por ronda, emoji dentro de `SPECTATOR_EMOJIS`. |
-| `chat:send` | `text: string` | `{ ok, error? }` | Aislamiento de eliminados (`isSpectatorOnly`), detección de palabra exacta del Grinch en `DAY_DEBATE`. |
-
-*(Nota: total exacto de handlers registrados en `server/src/index.ts`: 15 eventos cliente→servidor + `disconnect`).*
+| `chat:send` | `text: string` | `{ ok, error? }` | Aislamiento de eliminados (`isSpectatorOnly`). *(Retiro de `GRINCH_SAID_WORD` en `#1046`)*. |
+| `spectator:emoji` *(En revisión — candidato a retiro)* | `emoji: string` | `{ ok, error? }` | **Auditoría factual:** Hoy está activo en `index.ts`, `GameEngine.ts`, `useGameStore.ts` y `SpectatorBar` (`GameHud.tsx`), pero los eliminados ya cuentan con chat privado (`isSpectatorOnly`). Si confirmas retirarlo, se limpia en `#1033` (`F2.1`). |
 
 ### 3.2. Eventos Servidor → Cliente (2 eventos verificados)
 | Evento | Payload | Regla de privacidad |
@@ -49,8 +47,9 @@
 | `room:state` | `SanitizedRoomState` | Emitido individualmente por `socketId` usando `sanitizeStateForPlayer(room, player.id)`. Oculta roles ajenos, oculta `secretWord` al Grinch y oculta chat de eliminados a jugadores vivos. |
 | `room:closed` | `{ reason: string }` | Emitido al expulsar jugador, cerrar sala o expirar por inactividad. |
 
-## 4. Brechas Técnicas Detectadas para Fases 2, 4 y 6
-1. **Validación de tipos en runtime en `server/src/index.ts`:** `targetPlayerId`, `text`, `guess`, `emoji` y `targetId` deben validarse defensivamente contra valores no-string o payloads malformados (Fase 4 — `F4.1`).
-2. **Rate-limiting / doble clic:** Agregar protección contra envíos duplicados rápidos en `chat:send`, `game:start` y `night:action` (Fase 4 — `F4.1`).
-3. **Pruebas de integración WebSocket:** Actualmente existen 19 tests unitarios de `GameEngine`/`RoomStore`, pero 0 tests contra el servidor Socket.IO real (Fase 5 — `F5.1`).
-4. **Telemetría en `/api/health`:** Agregar `uptimeSec` y `memoryMb` (`rss`, `heapUsed`) para monitoreo en Render (Fase 6 — `F6.1`).
+## 4. Brechas Técnicas — Trazabilidad en TepuyDesk
+Todos los puntos detectados ya tienen tarjeta asignada en Board 60:
+1. **Validación de tipos en runtime en `server/src/index.ts`:** Cubierto en **`#1038` (`F4.1`)**.
+2. **Rate-limiting / protección anti doble clic en servidor (`chat:send`, `game:start`, `night:action`):** Cubierto en **`#1038` (`F4.1`)**.
+3. **Pruebas de integración WebSocket Socket.IO real:** Cubierto en **`#1041` (`F5.1`)**.
+4. **Telemetría en `/api/health` (`uptimeSec` y `memoryMb`):** Cubierto en **`#1044` (`F6.1`)**.
