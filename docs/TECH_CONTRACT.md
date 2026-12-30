@@ -36,7 +36,7 @@
 | `room:close` | ninguno | `{ ok, error? }` | Solo anfitrión; emite `room:closed` y borra sala de RAM. |
 | `phase:ready` | ninguno | sin `ack` | Valida fase y jugador vivo; puede disparar avance temprano. |
 | `day:submitClue` | `text: string` | `{ ok, error? }` | Solo `DAY_CLUES`, jugador vivo, `<= 110` chars, filtro antispoiler. |
-| `grinch:guessWord` | `guess: string` | `{ ok, won?, error? }` | Solo `NIGHT_ACTIONS`, rol `GRINCH` vivo, palabra secreta activa. |
+| `grinch:guessWord` | `guess: string` | `{ ok, won?, error? }` | `DAY_DEBATE` o `NIGHT_ACTIONS` (`B-04` / `#1046`), rol `GRINCH` vivo, palabra secreta activa. |
 | `night:action` | `targetId: string \| null` | `{ ok, error? }` | Solo `NIGHT_ACTIONS`, jugador vivo, regla no auto-protegerse 2 rondas del Duende. |
 | `chat:send` | `text: string` | `{ ok, error? }` | Aislamiento de eliminados (`isSpectatorOnly`). *(Retiro de `GRINCH_SAID_WORD` en `#1046`)*. |
 

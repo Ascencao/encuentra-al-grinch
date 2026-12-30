@@ -14,10 +14,11 @@
 
 | Rol | Título | Subtítulo | Resumen de 3 pasos |
 | :--- | :--- | :--- | :--- |
-| `GRINCH` | Eres el Grinch | Saboteador del Polo Norte | 1) Infiltrado en la plaza. 2) Ataca cada noche o adivina la palabra **en `NIGHT_ACTIONS`** (botón dedicado). 3) Pierde si Santa lo descubre o falla la palabra. |
+| `GRINCH` | Eres el Grinch | Saboteador del Polo Norte | 1) Infiltrado en la plaza. 2) Ataca cada noche o usa el botón **Adivinar palabra** en `DAY_DEBATE` o `NIGHT_ACTIONS` (`B-04`). 3) Pierde si Santa lo descubre o falla la palabra. |
 | `SANTA` | Eres Santa | Investigador del Polo Norte | 1) Lidera la aldea. 2) Investiga 1 sospechoso por noche. 3) Oculta su rol para sobrevivir. |
 | `DUENDE` | Eres el Duende | Guardián del Polo Norte | 1) Protege en secreto. 2) Bloquea 1 ataque por noche (puede autoprotegerse, nunca 2 rondas seguidas). 3) Si cae, la aldea pierde su escudo. |
-| `RENO` | Eres un Reno | Aliado del Polo Norte | 1) Conoce la palabra secreta. 2) Da pistas sin delatar la palabra. 3) Ayuda a detectar contradicciones en el debate. |
+| `RENO` | Eres un Reno | Aliado del Polo Norte | 1) Conoce la palabra secreta. 2) Da pistas sin delatar la palabra y vota sospecha en debate (`B-02`). 3) Ayuda a guiar a Santa y detectar contradicciones. |
+| `ELFO_OSCURO` *(9–20 jugadores, `B-01`)* | Eres el Elfo Oscuro | Secuaz del Grinch | 1) Conoces al Grinch y solo ves la categoría. 2) Atacas según el tamaño de sala (noches pares en 9–12, todas en 13–20). 3) Si Santa te investiga, quedas capturado. |
 
 *(Nota: la sincronización del texto del Grinch en `shared/catalog.ts` y `RulesModal.tsx` queda cubierta por `#1046` `F2.3`).*
 
