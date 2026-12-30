@@ -66,6 +66,7 @@ interface GameStore {
   createRoom: (payload: CreateRoomPayload) => Promise<boolean>;
   joinRoom: (payload: JoinRoomPayload) => Promise<boolean>;
   updateSettings: (patch: Partial<RoomSettings>) => Promise<void>;
+  kickPlayer: (playerId: string) => Promise<void>;
   startGame: () => Promise<void>;
   restartGame: () => Promise<void>;
   closeRoom: () => Promise<void>;
@@ -456,6 +457,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
           set({ error: res?.error || 'No puedes enviar más emojis en esta ronda.' });
           resolve(false);
         }
+      });
+    }),
+
+  kickPlayer: (playerId) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+      socket.emit('room:kickPlayer', playerId, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) set({ error: res.error });
+        resolve();
       });
     }),
 

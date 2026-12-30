@@ -76,8 +76,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   secretWordEnabled: true,
   customCategory: '',
   customWord: '',
-  roleRevealSeconds: 26,
-  cluesSeconds: 45,
+  roleRevealSeconds: 40,
+  cluesSeconds: 60,
   debateSeconds: 90,
   nightSeconds: 45,
   narrationSeconds: 30
@@ -340,9 +340,54 @@ export function updateRoomSettings(
   return { ok: true };
 }
 
+export function kickPlayerFromLobby(
+  room: InternalRoom,
+  actorId: string,
+  targetId: string
+): { ok: boolean; kickedSocketId?: string | null; error?: string } {
+  if (room.phase !== 'LOBBY') {
+    return { ok: false, error: 'Solo puedes expulsar participantes en la sala de espera.' };
+  }
+  const actor = room.players.find((p) => p.id === actorId);
+  if (!actor || !actor.isHost) {
+    return { ok: false, error: 'Solo el anfitrión puede expulsar participantes.' };
+  }
+  if (actorId === targetId) {
+    return { ok: false, error: 'No puedes expulsarte a ti mismo.' };
+  }
+  const idx = room.players.findIndex((p) => p.id === targetId);
+  if (idx < 0) {
+    return { ok: false, error: 'Participante no encontrado.' };
+  }
+  const [removed] = room.players.splice(idx, 1);
+  room.lastActivityAt = Date.now();
+  return { ok: true, kickedSocketId: removed.socketId };
+}
+
+export function transferHostIfNeeded(room: InternalRoom): boolean {
+  const currentHost = room.players.find((p) => p.isHost);
+  if (currentHost && currentHost.connected) return false;
+  const nextHost = room.players.find((p) => p.connected && !p.isHost);
+  if (!nextHost) return false;
+  if (currentHost) currentHost.isHost = false;
+  nextHost.isHost = true;
+  room.lastActivityAt = Date.now();
+  return true;
+}
+
 export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; error?: string } {
   if (room.players.length < 4) {
     return { ok: false, error: 'Se necesitan al menos 4 participantes (Grinch, Santa, Duende y 1 Reno).' };
+  }
+  if (room.settings.secretWordEnabled) {
+    const hasCat = Boolean(room.settings.customCategory.trim());
+    const hasWord = Boolean(room.settings.customWord.trim());
+    if (hasCat !== hasWord) {
+      return {
+        ok: false,
+        error: 'Completa categoría y palabra clave o deja ambos campos vacíos.'
+      };
+    }
   }
 
   const roles: Role[] = ['GRINCH', 'SANTA', 'DUENDE'];
@@ -545,6 +590,17 @@ export function submitClue(
   const clean = text.trim().slice(0, 110);
   if (!clean) {
     return { ok: false, error: 'Escribe una pista breve antes de enviar.' };
+  }
+  if (
+    room.settings.secretWordEnabled &&
+    room.secretWord &&
+    player.role !== 'GRINCH' &&
+    matchesSecretWord(clean, room.secretWord, true)
+  ) {
+    return {
+      ok: false,
+      error: 'Tu pista contiene la palabra clave. Escribe una pista indirecta.'
+    };
   }
 
   const existingIdx = room.clues.findIndex((c) => c.playerId === player.id && c.round === room.round);

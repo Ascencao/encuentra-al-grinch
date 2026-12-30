@@ -28,6 +28,16 @@ export const HomeScreen: React.FC = () => {
     return (params.get('sala') || '').toUpperCase();
   });
   const [busy, setBusy] = useState(false);
+  const [slowWake, setSlowWake] = useState(false);
+
+  React.useEffect(() => {
+    if (connected) {
+      setSlowWake(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWake(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [connected]);
 
   React.useEffect(() => {
     const url = new URL(window.location.href);
@@ -169,7 +179,9 @@ export const HomeScreen: React.FC = () => {
               className="pixel-btn w-full py-3 bg-px-grinch text-px-ink font-pixelTitle text-sm sm:text-base font-bold uppercase disabled:opacity-50"
             >
               {!connected
-                ? 'Conectando...'
+                ? slowWake
+                  ? 'Despertando servidor... (hasta 40 s)'
+                  : 'Conectando...'
                 : mode === 'create'
                 ? 'Crear sala'
                 : 'Entrar a la sala'}
@@ -182,9 +194,16 @@ export const HomeScreen: React.FC = () => {
 };
 
 export const LobbyOverlay: React.FC = () => {
-  const { room, updateSettings, startGame, closeRoom, leaveLocal, error } = useGameStore();
+  const { room, updateSettings, kickPlayer, startGame, closeRoom, leaveLocal, error } = useGameStore();
   const [copied, setCopied] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+
+  React.useEffect(() => {
+    if (!confirmClose) return;
+    const t = window.setTimeout(() => setConfirmClose(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmClose]);
 
   // Local draft inputs so typing (including spaces & erasing numbers) is 100% fluid without server echo overwrites
   const [draftCategory, setDraftCategory] = useState(room?.settings.customCategory ?? '');
@@ -252,7 +271,12 @@ export const LobbyOverlay: React.FC = () => {
     }
   };
 
+  const hasIncompleteCustomWord =
+    room.settings.secretWordEnabled &&
+    Boolean(draftCategory.trim()) !== Boolean(draftWord.trim());
+
   const handleStartGame = async () => {
+    if (hasIncompleteCustomWord) return;
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const nextClues = clampNum(draftClues, room.settings.cluesSeconds, 15, 120);
     const nextDebate = clampNum(draftDebate, room.settings.debateSeconds, 20, 240);
@@ -341,7 +365,7 @@ export const LobbyOverlay: React.FC = () => {
             {room.players.map((p) => (
               <span
                 key={p.id}
-                className={`px-2 py-0.5 text-xs font-bold border ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold border ${
                   p.connected
                     ? 'bg-px-bg border-px-border text-px-snow'
                     : 'bg-px-bg/50 border-px-border/50 text-px-ice/60'
@@ -349,6 +373,21 @@ export const LobbyOverlay: React.FC = () => {
               >
                 <span style={{ color: p.chatColor }}>●</span> {p.name}
                 {p.isHost ? ' ★' : ''}
+                {!p.connected && <span className="text-[10px]">(offline)</span>}
+                {isHost && !p.isHost && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.clayTap();
+                      void kickPlayer(p.id);
+                    }}
+                    title={`Retirar a ${p.name}`}
+                    aria-label={`Retirar a ${p.name}`}
+                    className="ml-0.5 px-1 text-px-santa hover:text-px-snow font-bold"
+                  >
+                    ×
+                  </button>
+                )}
               </span>
             ))}
           </div>
@@ -422,6 +461,11 @@ export const LobbyOverlay: React.FC = () => {
                     className="pixel-input px-2.5 py-1.5 text-sm"
                   />
                 </div>
+              )}
+              {isHost && hasIncompleteCustomWord && (
+                <p className="text-xs font-bold text-px-gold">
+                  Completa categoría y palabra clave, o deja ambos campos vacíos para usar una aleatoria.
+                </p>
               )}
             </div>
 
@@ -528,14 +572,24 @@ export const LobbyOverlay: React.FC = () => {
             {isHost ? (
               <>
                 <button
-                  onClick={() => void closeRoom()}
-                  className="pixel-btn flex items-center gap-1.5 px-3.5 py-2 bg-px-santa text-px-ink text-sm font-bold uppercase"
+                  onClick={() => {
+                    soundEngine.clayTap();
+                    if (!confirmClose) {
+                      setConfirmClose(true);
+                      return;
+                    }
+                    setConfirmClose(false);
+                    void closeRoom();
+                  }}
+                  className={`pixel-btn flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold uppercase ${
+                    confirmClose ? 'bg-px-gold text-px-ink' : 'bg-px-santa text-px-ink'
+                  }`}
                 >
                   <Trash2 className="w-4 h-4" />
-                  Cerrar y borrar sala
+                  {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar sala'}
                 </button>
                 <button
-                  disabled={room.players.length < 4}
+                  disabled={room.players.length < 4 || hasIncompleteCustomWord}
                   onClick={() => void handleStartGame()}
                   className="pixel-btn flex items-center gap-2 px-5 py-2.5 bg-px-grinch text-px-ink font-pixelTitle text-sm font-bold uppercase disabled:opacity-40"
                 >

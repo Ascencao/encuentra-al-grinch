@@ -163,7 +163,7 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                 </div>
 
                 <button
-                  disabled={sentReady}
+                  disabled={sentReady || mePlayer.readyForNextPhase}
                   onClick={() => {
                     soundEngine.clayTap();
                     setSentReady(true);
@@ -172,7 +172,9 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                   className="pixel-btn flex items-center gap-1.5 px-3.5 py-1.5 bg-[#7ae88e] text-[#1c1228] text-xs sm:text-sm font-bold uppercase disabled:opacity-60"
                 >
                   <CheckSquare className="w-4 h-4" />
-                  {sentReady ? 'Listo' : 'Entendido, listo'}
+                  {sentReady || mePlayer.readyForNextPhase
+                    ? `Esperando (${room.players.filter((p) => p.connected && p.readyForNextPhase).length}/${room.players.filter((p) => p.connected).length})`
+                    : `Entendido, listo (${room.players.filter((p) => p.connected && p.readyForNextPhase).length}/${room.players.filter((p) => p.connected).length})`}
                 </button>
               </div>
             </div>

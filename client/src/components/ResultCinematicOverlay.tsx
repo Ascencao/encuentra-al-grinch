@@ -847,6 +847,8 @@ interface ResultCinematicOverlayProps {
   isAlive: boolean;
   isHost: boolean;
   myReady: boolean;
+  readyCount: number;
+  totalReady: number;
   onContinueMorning: () => void;
   onRestartGame: () => void;
   onCloseRoom: () => void;
@@ -858,6 +860,8 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
   isAlive,
   isHost,
   myReady,
+  readyCount,
+  totalReady,
   onContinueMorning,
   onRestartGame,
   onCloseRoom,
@@ -867,6 +871,13 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
   const morningBeats = useMemo(() => buildMorningBeats(room), [room.morningReport, room.players]);
   const gameOverBeat = useMemo(() => buildGameOverBeat(room), [room.winner, room.winCause, room.winReason]);
   const [beatIdx, setBeatIdx] = useState(0);
+  const [confirmClose, setConfirmClose] = useState(false);
+
+  useEffect(() => {
+    if (!confirmClose) return;
+    const t = window.setTimeout(() => setConfirmClose(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmClose]);
 
   useEffect(() => {
     setBeatIdx(0);
@@ -996,7 +1007,9 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
                     }`}
                   >
                     <CheckSquare className="w-4 h-4" />
-                    {myReady ? 'Esperando al resto...' : 'Confirmar para seguir'}
+                    {myReady
+                      ? `Esperando al resto (${readyCount}/${totalReady})`
+                      : `Confirmar para seguir (${readyCount}/${totalReady})`}
                   </button>
                 )
               )}
@@ -1020,12 +1033,19 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
                   <button
                     onClick={() => {
                       soundEngine.clayTap();
+                      if (!confirmClose) {
+                        setConfirmClose(true);
+                        return;
+                      }
+                      setConfirmClose(false);
                       onCloseRoom();
                     }}
-                    className="pixel-btn flex items-center gap-1.5 px-4 py-2 bg-px-santa text-px-ink text-sm font-bold uppercase"
+                    className={`pixel-btn flex items-center gap-1.5 px-4 py-2 text-sm font-bold uppercase ${
+                      confirmClose ? 'bg-px-gold text-px-ink' : 'bg-px-santa text-px-ink'
+                    }`}
                   >
                     <Trash2 className="w-4 h-4" />
-                    Cerrar y borrar
+                    {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar'}
                   </button>
                 </div>
               )}

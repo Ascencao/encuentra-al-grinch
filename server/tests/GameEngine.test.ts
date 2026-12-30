@@ -5,6 +5,7 @@ import {
   advancePhase,
   createInternalRoom,
   evaluateEarlyAdvance,
+  kickPlayerFromLobby,
   resetToLobby,
   resolveNight,
   sendSpectatorEmoji,
@@ -12,7 +13,8 @@ import {
   submitClue,
   submitGrinchWordGuess,
   submitNightAction,
-  submitReady
+  submitReady,
+  transferHostIfNeeded
 } from '../src/game/GameEngine';
 import { sanitizeStateForPlayer } from '../src/game/Sanitizer';
 import { INACTIVITY_TTL_MS, RoomStore } from '../src/store/RoomStore';
@@ -407,5 +409,48 @@ describe('GameEngine & Sanitizer', () => {
       expect(room.players.filter((p) => p.role === 'SANTA')).toHaveLength(1);
       expect(room.players.filter((p) => p.role === 'DUENDE')).toHaveLength(1);
     }
+  });
+
+  it('rejects incomplete custom word settings, blocks spoiler clues from non-Grinch, and handles host transfer + lobby kick', () => {
+    const { room, host } = createInternalRoom('AUD01', 'Ana', 's1', {
+      secretWordEnabled: true,
+      customCategory: 'Heladería',
+      customWord: ''
+    });
+    const b = addPlayerToRoom(room, 'Bruno', 's2').player!;
+    const c = addPlayerToRoom(room, 'Carla', 's3').player!;
+    const d = addPlayerToRoom(room, 'Diego', 's4').player!;
+    const e = addPlayerToRoom(room, 'Elena', 's5').player!;
+
+    // Incomplete custom word blocks startGame
+    expect(startGame(room, 1000).ok).toBe(false);
+
+    // Host can kick a lobby player
+    const kickRes = kickPlayerFromLobby(room, host.id, e.id);
+    expect(kickRes.ok).toBe(true);
+    expect(room.players).toHaveLength(4);
+
+    // Host disconnect transfers host automatically to next connected player
+    host.connected = false;
+    expect(transferHostIfNeeded(room)).toBe(true);
+    expect(host.isHost).toBe(false);
+    expect(b.isHost).toBe(true);
+    host.connected = true;
+
+    // Complete custom word and start game
+    room.settings.customWord = 'Sambayón';
+    expect(startGame(room, 1500).ok).toBe(true);
+    advancePhase(room, 2000); // DAY_CLUES
+
+    const nonGrinch = room.players.find((p) => p.role !== 'GRINCH')!;
+    const spoilerRes = submitClue(room, nonGrinch.id, 'Me encanta el sambayon!', 2100);
+    expect(spoilerRes.ok).toBe(false);
+    expect(spoilerRes.error).toContain('palabra clave');
+
+    const safeRes = submitClue(room, nonGrinch.id, 'Gusto clásico con yema y vino', 2200);
+    expect(safeRes.ok).toBe(true);
+
+    expect(c.id).toBeTruthy();
+    expect(d.id).toBeTruthy();
   });
 });

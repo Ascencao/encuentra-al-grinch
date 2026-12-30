@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
+  EyeOff,
   History,
   MessageSquare,
   Moon,
@@ -73,7 +74,16 @@ export const GameHud: React.FC = () => {
   const [morningDismissedRound, setMorningDismissedRound] = useState<number | null>(null);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [hideSecret, setHideSecret] = useState(false);
+  const [showAllRoundsClues, setShowAllRoundsClues] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!confirmClose) return;
+    const t = window.setTimeout(() => setConfirmClose(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmClose]);
 
   useEffect(() => {
     if (chatOpen) {
@@ -94,6 +104,7 @@ export const GameHud: React.FC = () => {
   const myRole = room.me.role;
   const isFullscreenDebate = room.phase === 'DAY_DEBATE' && chatOpen;
   const roundClues = room.clues.filter((c) => c.round === room.round);
+  const displayedDebateClues = showAllRoundsClues ? room.clues : roundClues;
   const myRoundClue = roundClues.find((c) => c.playerId === room.me.playerId);
   const alivePlayers = room.players.filter((p) => p.alive);
   const aliveConnectedPlayers = alivePlayers.filter((p) => p.connected);
@@ -141,6 +152,8 @@ export const GameHud: React.FC = () => {
           isAlive={isAlive}
           isHost={isHost}
           myReady={myReady}
+          readyCount={readyCount}
+          totalReady={aliveConnectedPlayers.length}
           onContinueMorning={markReady}
           onRestartGame={() => void restartGame()}
           onCloseRoom={() => void closeRoom()}
@@ -226,17 +239,37 @@ export const GameHud: React.FC = () => {
           {myRole && room.phase !== 'LOBBY' && (
             <div
               className="hidden lg:flex items-center gap-2 pixel-panel px-2.5 py-1 text-sm font-bold"
-              title={myRole}
+              title={hideSecret ? 'Secreto oculto' : myRole}
             >
-              <RoleFace role={myRole} scale={1} className="shrink-0" />
-              {room.settings.secretWordEnabled && (room.me.secretWord || room.me.secretCategory) && (
-                <span
-                  className="px-2 py-0.5 bg-px-bg border-2 border-px-gold text-px-gold text-xs sm:text-sm font-bold"
-                  title={room.me.secretWord ? 'Palabra clave' : 'Categoría'}
-                >
-                  {room.me.secretWord || room.me.secretCategory}
+              {hideSecret ? (
+                <span className="px-2 py-0.5 bg-px-bg border-2 border-px-border text-px-ice text-xs font-bold">
+                  ••••
                 </span>
+              ) : (
+                <>
+                  <RoleFace role={myRole} scale={1} className="shrink-0" />
+                  {room.settings.secretWordEnabled && (room.me.secretWord || room.me.secretCategory) && (
+                    <span
+                      className="px-2 py-0.5 bg-px-bg border-2 border-px-gold text-px-gold text-xs sm:text-sm font-bold"
+                      title={room.me.secretWord ? 'Palabra clave' : 'Categoría'}
+                    >
+                      {room.me.secretWord || room.me.secretCategory}
+                    </span>
+                  )}
+                </>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.clayTap();
+                  setHideSecret((v) => !v);
+                }}
+                className="p-1 text-px-ice hover:text-px-gold"
+                aria-label={hideSecret ? 'Mostrar rol y palabra' : 'Ocultar rol y palabra'}
+                title={hideSecret ? 'Mostrar rol y palabra' : 'Ocultar rol y palabra'}
+              >
+                {hideSecret ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+              </button>
             </div>
           )}
 
@@ -347,11 +380,31 @@ export const GameHud: React.FC = () => {
           )}
 
           {/* Integrated clues when fullscreen debate is open */}
-          {isFullscreenDebate && roundClues.length > 0 && (
+          {isFullscreenDebate && room.clues.length > 0 && (
             <div className="shrink-0 p-3 bg-px-bg border-b-2 border-px-border space-y-2 max-h-48 overflow-y-auto">
+              {room.round > 1 && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase text-px-ice">
+                    {showAllRoundsClues ? 'Pistas (todas las rondas)' : `Pistas · Ronda ${room.round}`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.clayTap();
+                      setShowAllRoundsClues((v) => !v);
+                    }}
+                    className="pixel-btn px-2 py-0.5 bg-px-surface text-px-gold text-xs font-bold uppercase"
+                  >
+                    {showAllRoundsClues ? 'Solo ronda actual' : 'Ver rondas anteriores'}
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {roundClues.map((c) => (
+                {displayedDebateClues.map((c) => (
                   <div key={`${c.playerId}-${c.round}`} className="pixel-subpanel px-3 py-2 text-sm">
+                    {showAllRoundsClues && (
+                      <span className="text-xs text-px-ice mr-1">[R{c.round}]</span>
+                    )}
                     <span className="font-bold text-px-gold">{c.playerName}: </span>
                     <span className="text-px-snow">{c.text}</span>
                   </div>
@@ -442,21 +495,43 @@ export const GameHud: React.FC = () => {
             {/* Compact Role + 4-Step Round Progress + Collapse Toggle */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-px-surface">
               <div className="flex items-center gap-2 min-w-0">
-                {myRole && (
-                  <div
-                    className="flex items-center p-0.5 bg-px-bg border-2 border-px-border"
-                    title={myRole}
-                  >
-                    <RoleFace role={myRole} scale={1} className="shrink-0" />
-                  </div>
-                )}
-                {room.settings.secretWordEnabled && (room.me.secretWord || room.me.secretCategory) && (
-                  <span
-                    className="px-2 py-0.5 bg-px-bg border-2 border-px-gold text-xs sm:text-sm text-px-gold font-bold truncate"
-                    title={room.me.secretWord ? 'Palabra clave' : 'Categoría'}
-                  >
-                    {room.me.secretWord || room.me.secretCategory}
+                {hideSecret ? (
+                  <span className="px-2 py-0.5 bg-px-bg border-2 border-px-border text-xs text-px-ice font-bold">
+                    Secreto oculto (••••)
                   </span>
+                ) : (
+                  <>
+                    {myRole && (
+                      <div
+                        className="flex items-center p-0.5 bg-px-bg border-2 border-px-border"
+                        title={myRole}
+                      >
+                        <RoleFace role={myRole} scale={1} className="shrink-0" />
+                      </div>
+                    )}
+                    {room.settings.secretWordEnabled && (room.me.secretWord || room.me.secretCategory) && (
+                      <span
+                        className="px-2 py-0.5 bg-px-bg border-2 border-px-gold text-xs sm:text-sm text-px-gold font-bold truncate"
+                        title={room.me.secretWord ? 'Palabra clave' : 'Categoría'}
+                      >
+                        {room.me.secretWord || room.me.secretCategory}
+                      </span>
+                    )}
+                  </>
+                )}
+                {myRole && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.clayTap();
+                      setHideSecret((v) => !v);
+                    }}
+                    className="pixel-btn p-1 bg-px-surface text-px-ice"
+                    aria-label={hideSecret ? 'Mostrar rol y palabra' : 'Ocultar rol y palabra'}
+                    title={hideSecret ? 'Mostrar rol y palabra' : 'Ocultar rol y palabra'}
+                  >
+                    {hideSecret ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  </button>
                 )}
               </div>
 
@@ -644,8 +719,8 @@ export const GameHud: React.FC = () => {
                             (myRole === 'GRINCH' && isSelf) ||
                             (myRole === 'SANTA' && isSelf) ||
                             (myRole === 'DUENDE' && isSelf && !room.me.canDuendeSaveSelf);
-                          const isPicked =
-                            selectedPlayerId === p.id || room.me.submittedNightTargetId === p.id;
+                          const isSaved = room.me.submittedNightTargetId === p.id;
+                          const isPicked = selectedPlayerId === p.id;
                           return (
                             <button
                               key={p.id}
@@ -655,11 +730,16 @@ export const GameHud: React.FC = () => {
                                 setSelectedPlayerId(p.id);
                               }}
                               className={`pixel-btn px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-bold disabled:opacity-35 ${
-                                isPicked ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
+                                isSaved
+                                  ? 'bg-px-grinch text-px-ink'
+                                  : isPicked
+                                  ? 'bg-px-gold text-px-ink'
+                                  : 'bg-px-surface text-px-snow'
                               }`}
                             >
                               {p.name}
                               {isSelf ? ' [Tú]' : ''}
+                              {isSaved ? ' ✓' : ''}
                             </button>
                           );
                         })}
@@ -675,15 +755,21 @@ export const GameHud: React.FC = () => {
                     <div className="sticky bottom-0 pt-2 bg-px-panel border-t-2 border-px-surface flex items-center justify-between gap-2">
                       <span className="text-xs sm:text-sm text-px-ice">
                         {room.me.submittedNightTargetId
-                          ? 'Decisión guardada. Puedes cambiarla antes de 0:00.'
+                          ? 'Decisión guardada (✓). Puedes cambiarla antes de 0:00.'
                           : 'Elige un nickname y confirma.'}
                       </span>
                       <button
-                        disabled={!selectedPlayerId}
+                        disabled={
+                          !selectedPlayerId || selectedPlayerId === room.me.submittedNightTargetId
+                        }
                         onClick={() => void submitNightAction(selectedPlayerId)}
-                        className="pixel-btn shrink-0 px-3.5 sm:px-4 py-2 bg-px-grinch text-px-ink font-bold text-xs sm:text-sm uppercase disabled:opacity-40"
+                        className="pixel-btn shrink-0 px-3.5 sm:px-4 py-2 bg-px-grinch text-px-ink font-bold text-xs sm:text-sm uppercase disabled:opacity-45"
                       >
-                        {nightActionLabel}
+                        {selectedPlayerId && selectedPlayerId === room.me.submittedNightTargetId
+                          ? 'Decisión guardada ✓'
+                          : room.me.submittedNightTargetId
+                          ? 'Cambiar decisión'
+                          : nightActionLabel}
                       </button>
                     </div>
 
@@ -721,11 +807,18 @@ export const GameHud: React.FC = () => {
                     </button>
                     {isAlive && (
                       <button
+                        disabled={myReady}
                         onClick={markReady}
-                        className="pixel-btn flex items-center gap-1.5 px-3.5 py-2 bg-px-gold text-px-ink text-sm font-bold uppercase"
+                        className={`pixel-btn flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold uppercase disabled:opacity-75 ${
+                          myReady
+                            ? 'bg-px-surface text-px-duende border-px-duende'
+                            : 'bg-px-gold text-px-ink'
+                        }`}
                       >
                         <CheckSquare className="w-4 h-4" />
-                        Continuar
+                        {myReady
+                          ? `Esperando (${readyCount}/${aliveConnectedPlayers.length})`
+                          : `Continuar (${readyCount}/${aliveConnectedPlayers.length})`}
                       </button>
                     )}
                   </div>
@@ -762,11 +855,21 @@ export const GameHud: React.FC = () => {
                         Nueva partida
                       </button>
                       <button
-                        onClick={() => void closeRoom()}
-                        className="pixel-btn flex items-center gap-1.5 px-3.5 py-2 bg-px-santa text-px-ink text-sm font-bold uppercase"
+                        onClick={() => {
+                          soundEngine.clayTap();
+                          if (!confirmClose) {
+                            setConfirmClose(true);
+                            return;
+                          }
+                          setConfirmClose(false);
+                          void closeRoom();
+                        }}
+                        className={`pixel-btn flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold uppercase ${
+                          confirmClose ? 'bg-px-gold text-px-ink' : 'bg-px-santa text-px-ink'
+                        }`}
                       >
                         <Trash2 className="w-4 h-4" />
-                        Cerrar y borrar
+                        {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar'}
                       </button>
                     </div>
                   )}
@@ -878,7 +981,7 @@ const GrinchWordGuessBox: React.FC<{
               setGuess(e.target.value);
               if (feedback) onClearFeedback();
             }}
-            placeholder="Escribe la palabra secreta exacta..."
+            placeholder="Escribe la palabra clave..."
             className="pixel-input flex-1 px-2.5 py-1.5 text-sm"
           />
           <button

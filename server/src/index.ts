@@ -15,6 +15,7 @@ import {
   addPlayerToRoom,
   advancePhase,
   evaluateEarlyAdvance,
+  kickPlayerFromLobby,
   resetToLobby,
   sendSpectatorEmoji,
   startGame,
@@ -22,6 +23,7 @@ import {
   submitGrinchWordGuess,
   submitNightAction,
   submitReady,
+  transferHostIfNeeded,
   updateRoomSettings
 } from './game/GameEngine';
 import { sanitizeStateForPlayer } from './game/Sanitizer';
@@ -193,6 +195,34 @@ io.on('connection', (socket) => {
     }
   );
 
+  socket.on(
+    'room:kickPlayer',
+    (targetPlayerId: string, ack?: (res: { ok: boolean; error?: string }) => void) => {
+      const meta = socketMeta.get(socket.id);
+      if (!meta) {
+        ack?.({ ok: false, error: 'Reconectando con la sala. Intenta de nuevo.' });
+        return;
+      }
+      const room = store.getRoom(meta.roomCode);
+      if (!room) {
+        ack?.({ ok: false, error: 'La sala ya no existe.' });
+        return;
+      }
+
+      const res = kickPlayerFromLobby(room, meta.playerId, targetPlayerId);
+      if (res.ok) {
+        if (res.kickedSocketId) {
+          io.to(res.kickedSocketId).emit('room:closed', {
+            reason: 'El anfitrión te retiró de la sala de espera.'
+          });
+          socketMeta.delete(res.kickedSocketId);
+        }
+        broadcastRoomState(room.code);
+      }
+      ack?.({ ok: res.ok, error: res.error });
+    }
+  );
+
   socket.on('game:start', (ack?: (res: { ok: boolean; error?: string }) => void) => {
     const meta = socketMeta.get(socket.id);
     if (!meta) {
@@ -318,7 +348,7 @@ io.on('connection', (socket) => {
 
       const res = submitGrinchWordGuess(room, meta.playerId, guess);
       if (res.ok) {
-        if (res.won) syncRoomTimer(room.code);
+        if (room.phase === 'GAME_OVER') syncRoomTimer(room.code);
         broadcastRoomState(room.code);
       }
       ack?.(res);
@@ -383,7 +413,10 @@ io.on('connection', (socket) => {
       }
 
       const res = addChatMessage(room, meta.playerId, text);
-      if (res.ok) broadcastRoomState(room.code);
+      if (res.ok) {
+        if (room.phase === 'GAME_OVER') syncRoomTimer(room.code);
+        broadcastRoomState(room.code);
+      }
       ack?.({ ok: res.ok, error: res.error });
     }
   );
@@ -397,6 +430,7 @@ io.on('connection', (socket) => {
     if (!room) return;
 
     store.markPlayerConnection(meta.roomCode, meta.playerId, false, null);
+    transferHostIfNeeded(room);
     const advanced = evaluateEarlyAdvance(room, Date.now());
     if (advanced) syncRoomTimer(meta.roomCode);
     broadcastRoomState(meta.roomCode);
