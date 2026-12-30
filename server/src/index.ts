@@ -43,12 +43,28 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 export function createGameServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  const configuredOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : null;
+  const corsOrigin = configuredOrigins && configuredOrigins.length > 0 ? configuredOrigins : true;
+
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, {
     pingInterval: 10_000,
     pingTimeout: 8_000,
     cors: {
-      origin: true,
+      origin: corsOrigin,
       methods: ['GET', 'POST']
     }
   });
@@ -583,9 +599,29 @@ io.on('connection', (socket) => {
     }
   }, 30_000);
 
-  // Health endpoint
+  // Health endpoint with active rooms, connected players, uptime and RAM telemetry
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, activeRooms: store.getRoomCount() });
+    const mem = process.memoryUsage();
+    const toMb = (bytes: number) => Math.round((bytes / (1024 * 1024)) * 10) / 10;
+    const rooms = store.listRooms();
+    const connectedPlayers = rooms.reduce(
+      (acc, room) => acc + room.players.filter((player) => player.connected).length,
+      0
+    );
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      activeRooms: rooms.length,
+      connectedPlayers,
+      uptimeSec: Math.round(process.uptime()),
+      memoryMb: {
+        rss: toMb(mem.rss),
+        heapUsed: toMb(mem.heapUsed),
+        heapTotal: toMb(mem.heapTotal)
+      },
+      timestamp: new Date().toISOString()
+    });
   });
 
   // Serve compiled frontend from single port in production/start mode
@@ -629,8 +665,17 @@ io.on('connection', (socket) => {
 }
 
 if (require.main === module) {
-  const { httpServer } = createGameServer();
+  const { httpServer, close } = createGameServer();
   httpServer.listen(PORT, () => {
     console.log(`[Encuentra al Grinch] Servidor en http://localhost:${PORT}`);
   });
+
+  const handleShutdown = (signal: string) => {
+    console.log(`[Encuentra al Grinch] Señal ${signal} recibida. Cerrando servidor...`);
+    void close().finally(() => {
+      process.exit(0);
+    });
+  };
+  process.once('SIGTERM', () => handleShutdown('SIGTERM'));
+  process.once('SIGINT', () => handleShutdown('SIGINT'));
 }

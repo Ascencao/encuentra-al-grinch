@@ -1,7 +1,7 @@
 # Contrato Técnico y Arquitectura — Encuentra al Grinch
 
-**Versión:** 1.1 (Actualizada con revisión de `spectator:emoji` y trazabilidad de Punto 4 en `#1038`, `#1041`, `#1044`)  
-**Propietarios:** `backend-multiplayer-engineer` + `frontend-canvas-developer`
+**Versión:** 1.2 (Actualizada con cierre de `#1044` — telemetría `/api/health`, HTTPS/WSS y Runbook Render)  
+**Propietarios:** `backend-multiplayer-engineer` + `frontend-canvas-developer` + `devops-cloud-engineer`
 
 ---
 
@@ -16,7 +16,7 @@
 ## 2. Endpoints HTTP
 | Método | Ruta | Respuesta actual | Notas |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | `{ "ok": true, "activeRooms": number }` | En `#1044` (`F6.1`) se enriquecerá con `uptimeSec` y `memoryMb`. |
+| `GET` | `/api/health` | `{ "ok": true, "activeRooms": number, "connectedPlayers": number, "uptimeSec": number, "memoryMb": { "rss", "heapUsed", "heapTotal" }, "timestamp": string }` | Implementado en `#1044` (`F6.1`) con `Cache-Control: no-store`. |
 | `GET` | `/` y `/index.html` | `200 OK` (`Cache-Control: no-store`) | SPA principal. |
 | `GET` | `*` (rutas desconocidas) | `404 Not Found` (`index.html`) | Renderiza `NotFoundPage`. |
 
@@ -50,9 +50,9 @@
 | `room:closed` | `{ reason: string }` | Emitido al expulsar jugador, cerrar sala o expirar por inactividad. |
 
 ## 4. Brechas Técnicas — Trazabilidad en TepuyDesk
-Todos los puntos detectados ya tienen tarjeta asignada en Board 60:
-1. **Validación de tipos en runtime en `server/src/index.ts`:** Cubierto en **`#1038` (`F4.1`)**.
-2. **Rate-limiting / protección anti doble clic en servidor (`chat:send`, `game:start`, `night:action`):** Cubierto en **`#1038` (`F4.1`)**.
-3. **Pruebas de integración WebSocket Socket.IO real:** Cubierto en **`#1041` (`F5.1`)**.
-4. **Telemetría en `/api/health` (`uptimeSec` y `memoryMb`):** Cubierto en **`#1044` (`F6.1`)**.
-5. **Documentación viva:** `docs/TECH_CONTRACT.md` y `docs/ROADMAP_BATCHES.md` permanecen versionados en el repositorio y se actualizan ante cualquier cambio de contrato o hito.
+Todas las brechas técnicas detectadas fueron implementadas y verificadas:
+1. **Validación de tipos en runtime en `server/src/index.ts`:** Completado en **`#1038` (`F4.1`)**.
+2. **Rate-limiting / protección anti doble clic en servidor (`chat:send`, `game:start`, `night:action`):** Completado en **`#1038` (`F4.1`)**.
+3. **Pruebas de integración WebSocket Socket.IO real:** Completado en **`#1041` (`F5.1`)**.
+4. **Telemetría en `/api/health` (`uptimeSec`, `memoryMb`, `connectedPlayers`), `trust proxy` y `render.yaml`:** Completado en **`#1044` (`F6.1`)**.
+5. **Documentación viva:** `docs/TECH_CONTRACT.md`, `docs/ROADMAP_BATCHES.md` y `docs/RELEASE_RUNBOOK.md` permanecen versionados en el repositorio.

@@ -215,11 +215,26 @@ describe('Socket.IO Integration & Edge Cases (F5.1)', () => {
     expect(overflow.ok).toBe(false);
     expect(overflow.error).toContain('20');
 
-    // Health endpoint reports 1 active room
+    // Health endpoint reports active room, 20 connected players, uptime and RAM telemetry
     const healthRes = await fetch(`${baseUrl}/api/health`);
     expect(healthRes.status).toBe(200);
-    const healthJson = (await healthRes.json()) as { ok: boolean; activeRooms: number };
-    expect(healthJson).toEqual({ ok: true, activeRooms: 1 });
+    expect(healthRes.headers.get('cache-control')).toBe('no-store');
+    const healthJson = (await healthRes.json()) as {
+      ok: boolean;
+      activeRooms: number;
+      connectedPlayers: number;
+      uptimeSec: number;
+      memoryMb: { rss: number; heapUsed: number; heapTotal: number };
+      timestamp: string;
+    };
+    expect(healthJson.ok).toBe(true);
+    expect(healthJson.activeRooms).toBe(1);
+    expect(healthJson.connectedPlayers).toBe(20);
+    expect(healthJson.uptimeSec).toBeGreaterThanOrEqual(0);
+    expect(healthJson.memoryMb.rss).toBeGreaterThan(0);
+    expect(healthJson.memoryMb.heapUsed).toBeGreaterThan(0);
+    expect(healthJson.memoryMb.heapTotal).toBeGreaterThan(0);
+    expect(Number.isNaN(Date.parse(healthJson.timestamp))).toBe(false);
 
     // Start game with 20 players -> verify ELFO_OSCURO is assigned to exactly 1 player
     const rolePromises = clients

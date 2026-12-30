@@ -1,6 +1,6 @@
 # Roadmap de Ejecución por Lotes (Regla de 10 Features + Demo Local)
 
-**Versión:** 1.2 (Actualizada al cierre de Lote 2 — Pre-Release)  
+**Versión:** 1.3 (Actualizada con Lote 2 `FINISH` y avance de Lote 3 — `#1044` `TO REVIEW`)  
 **Propietario:** `game-producer`  
 **Épica y Tablero de Seguimiento Maestro:** **`#1025`** en Board 60 (`Equipo de Desarrollo`)
 
@@ -42,14 +42,14 @@ Aprobado completo (`11/11` en `FINISH`):
 10. `#1039` (`F4.2`) — Integración final de arte, foco deslizante, UI definitiva y audio en Canvas 2D.
 * **Gate Demo:** **`#1040` (`F4.3`) — DEMO LOCAL Lote 1** — `FINISH` (aprobada).
 
-### Lote 2 — Pulido Narrativo, Fase 5 QA y Demo Pre-Release (`TO REVIEW`)
-Desbloqueado tras validar `#1040` (`F4.3`):
+### Lote 2 — Pulido Narrativo, Fase 5 QA y Demo Pre-Release (`FINISH` — 4/4)
+Aprobado completo (`4/4` en `FINISH`):
 1. `#1047` (`F3.4`) — Unificar mensajes de error de servidor y ampliar catálogo a 8 categorías / 48 palabras.
 2. `#1041` (`F5.1`) — Suite automatizada de integración Socket.IO y casos borde (`27/27` tests en verde).
 3. `#1042` (`F5.2`) — Pruebas E2E en navegador móvil/escritorio y `docs/QA_BALANCE_REPORT.md`.
-* **Gate Demo:** **`#1043` (`F5.3`) — Corrección a11y + DEMO LOCAL Lote 2 (Pre-Release)** en `http://localhost:3001` para validación y `git push` manual.
+* **Gate Demo:** **`#1043` (`F5.3`) — Corrección a11y + DEMO LOCAL Lote 2 (Pre-Release)** — `FINISH` (aprobada).
 
 ### Lote 3 — Fase 6 Release (1 card IA + 1 Smoke Test / Cierre)
 Desbloqueado tras aprobar `#1043` (`F5.3`):
-1. `#1044` (`F6.1`) — Preparación Render (`render.yaml`, `/api/health` con RAM y `docs/RELEASE_RUNBOOK.md`).
-2. **`#1045` (`F6.2`) — Smoke Test sobre URL pública y cierre de Épica `#1025`.**
+1. `#1044` (`F6.1`) — Preparación Render (`render.yaml`, `/api/health` con RAM/uptime/jugadores, `trust proxy`, cierre graceful y `docs/RELEASE_RUNBOOK.md`) — `TO REVIEW`.
+2. **`#1045` (`F6.2`) — Smoke Test sobre URL pública y cierre de Épica `#1025`** — Pendiente de `git push` y deploy manual en Render.
