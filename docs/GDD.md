@@ -16,7 +16,7 @@ La asignación es criptográficamente aleatoria (`crypto.randomInt`) e independi
 | **Grinch** (`GRINCH`) | 1 fijo | Grinch | Ve solo la categoría (`secretCategory`). | Ataca 1 jugador por noche. Puede adivinar la palabra secreta **solo en `NIGHT_ACTIONS`** (botón dedicado). Si falla, pierde al instante. |
 | **Santa** (`SANTA`) | 1 fijo | Polo Norte | Ve la palabra secreta (`secretWord`). | Investiga 1 jugador por noche. Si investiga al Grinch, Polo Norte gana al instante. |
 | **Duende** (`DUENDE`) | 1 fijo | Polo Norte | Ve la palabra secreta (`secretWord`). | Protege 1 jugador vivo por noche, **incluyéndose a sí mismo**. Prohibido autoprotegerse 2 rondas seguidas. |
-| **Reno** (`RENO`) | Resto (`N - 3`) | Polo Norte | Ve la palabra secreta (`secretWord`). | Da pistas, debate y deduce al Grinch. Ver sección 6.1 para nueva acción activa propuesta sin votación eliminatoria. |
+| **Reno** (`RENO`) | Resto (`N - 3`) | Polo Norte | Ve la palabra secreta (`secretWord`). | Da pistas, debate y deduce al Grinch (sin votación ni acciones adicionales). |
 
 * **Regla de palabra personalizada:** Si el anfitrión configura `customCategory` y `customWord`, el servidor garantiza que el anfitrión nunca reciba el rol `GRINCH`.
 * **Brecha detectada en código actual (hecho):** `GameEngine.ts` aún otorga victoria al Grinch si dice la palabra en el chat de `DAY_DEBATE` (`GRINCH_SAID_WORD`). Se creó la tarjeta **`#1046` (`F2.3`)** para restringir la adivinanza exclusivamente a `NIGHT_ACTIONS`.
@@ -48,22 +48,8 @@ La asignación es criptográficamente aleatoria (`crypto.randomInt`) e independi
 * **`POLO_NORTE` gana por:** `SANTA_FOUND_GRINCH` o `GRINCH_WRONG_GUESS`.
 * **`GRINCH` gana por:** `GRINCH_KILLED_SANTA`, `ONE_VS_ONE` o `GRINCH_GUESSED_WORD` (en `NIGHT_ACTIONS`). *(Tras `#1046`, se retira `GRINCH_SAID_WORD` en `DAY_DEBATE`).*
 
-## 6. Decisiones de Diseño Propuestas (Para Elección de Rodmaru)
-
-### 6.1. Nueva acción activa para el Reno (`RENO`) sin votación eliminatoria
-Como Santa y el Grinch cierran la partida, la acción del Reno debe aportar información sin eliminar jugadores:
-
-| Opción | Mecánica propuesta | Impacto en partida |
-| :--- | :--- | :--- |
-| **Opción A (Recomendada): Marca de Sospecha** | En `DAY_DEBATE`, cada Reno vivo puede señalar a 1 sospechoso. Al cerrar el debate se muestra el termómetro de sospechas (sin eliminar a nadie). | Da participación directa a los Renos y entrega información clara a Santa y al Duende para decidir la noche. |
-| **Opción B: Sugerencia de Escudo** | En `NIGHT_ACTIONS`, cada Reno vivo marca a quién cree que corre peligro; el Duende ve un indicador sutil del jugador más respaldado. | Mantiene activos a los Renos durante la noche sin retrasar el cierre automático. |
-| **Opción C: Huella por Consenso** | Si más del 50 % de los Renos vivos señalan al mismo jugador en el debate, se revela una pista cosmética no concluyente (ej. si actuó o no en la noche previa). | Aumenta deducción grupal, pero exige mayor balance para no debilitar demasiado al Grinch. |
-
-### 6.2. Colisión simultánea: Grinch ataca a Santa (sin escudo) y Santa encuentra al Grinch en la misma ronda
-* **Por qué NO resolver por "quién actuó primero":** En partidas multijugador con teléfonos y distinta latencia de red, premiar el clic más rápido convierte la deducción social en una carrera de ping y se percibe injusto.
-
-| Opción | Regla de resolución | Ventaja / Trade-off |
-| :--- | :--- | :--- |
-| **Opción 1A (Actual — Recomendada): Prioridad al Ataque del Grinch** | Si Santa no tiene escudo del Duende, cae antes de exponer al Grinch → gana `GRINCH`. Si el Duende lo salvó → gana `POLO_NORTE`. | Estándar clásico de deducción social: evita empates y vuelve decisivo al Duende. Ya implementado y testeado. |
-| **Opción 1B: Prioridad a la Investigación de Santa** | Si Santa descubre al Grinch esa misma noche, el Grinch queda expuesto aunque Santa caiga → gana `POLO_NORTE`. | Premia la deducción exitosa de Santa por encima del ataque simultáneo. |
-| **Opción 1C: Empate ("Doble Caída Navideña")** | Ambos cumplen su condición al mismo tiempo sin intervención del Duende → resultado `DRAW` (Empate). | Resuelve la paradoja de forma simétrica, pero requiere agregar estado `DRAW` y cinemática dedicada. |
+## 6. Decisiones de Diseño Confirmadas (Rodmaru — `#1029`)
+1. **Rol del Reno (`RENO`):** Se mantiene sin cambios (solo pistas, debate y deducción, sin acciones extra ni votación).
+2. **Colisión simultánea (Grinch ataca a Santa sin escudo y Santa investiga al Grinch en la misma ronda):** Se confirma la **regla actual (Prioridad al Ataque del Grinch)**. Si Santa no fue protegido por el Duende, Santa cae antes de revelar al Grinch y gana `GRINCH`; si el Duende protegió a Santa, Santa sobrevive y gana `POLO_NORTE`. No se usan empates ni resolución por velocidad de clic.
+3. **Espectadores eliminados:** Se elimina `spectator:emoji` (confirmado por Rodmaru); los eliminados disponen únicamente del chat privado de espectadores (`isSpectatorOnly`). Limpieza de código asignada a `#1033` (`F2.1`).
+4. **Mantenimiento de este documento:** `docs/GDD.md` permanece versionado en el repositorio y se actualiza cada vez que cambie una regla de juego.

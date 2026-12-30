@@ -22,7 +22,7 @@
 
 ## 3. Contrato de Eventos Socket.IO
 
-### 3.1. Eventos Cliente → Servidor (15 eventos activos + `disconnect`)
+### 3.1. Eventos Cliente → Servidor (14 eventos definitivos + `disconnect`)
 | Evento | Payload | Callback `ack` | Validaciones de servidor |
 | :--- | :--- | :--- | :--- |
 | `room:create` | `{ name, settings? }` | `{ ok, session?, error? }` | Nombre obligatorio (`<= 24` chars). |
@@ -39,7 +39,8 @@
 | `grinch:guessWord` | `guess: string` | `{ ok, won?, error? }` | Solo `NIGHT_ACTIONS`, rol `GRINCH` vivo, palabra secreta activa. |
 | `night:action` | `targetId: string \| null` | `{ ok, error? }` | Solo `NIGHT_ACTIONS`, jugador vivo, regla no auto-protegerse 2 rondas del Duende. |
 | `chat:send` | `text: string` | `{ ok, error? }` | Aislamiento de eliminados (`isSpectatorOnly`). *(Retiro de `GRINCH_SAID_WORD` en `#1046`)*. |
-| `spectator:emoji` *(En revisión — candidato a retiro)* | `emoji: string` | `{ ok, error? }` | **Auditoría factual:** Hoy está activo en `index.ts`, `GameEngine.ts`, `useGameStore.ts` y `SpectatorBar` (`GameHud.tsx`), pero los eliminados ya cuentan con chat privado (`isSpectatorOnly`). Si confirmas retirarlo, se limpia en `#1033` (`F2.1`). |
+
+* **Evento retirado del contrato (`spectator:emoji`):** Eliminado por confirmación de Rodmaru (los eliminados utilizan exclusivamente el chat privado `isSpectatorOnly`). La limpieza en código (`index.ts`, `GameEngine.ts`, `Sanitizer.ts`, `shared/types.ts`, `shared/catalog.ts`, `useGameStore.ts`, `GameHud.tsx`, `SoundEngine.ts` y tests) está asignada a **`#1033` (`F2.1`)**.
 
 ### 3.2. Eventos Servidor → Cliente (2 eventos verificados)
 | Evento | Payload | Regla de privacidad |
@@ -53,3 +54,4 @@ Todos los puntos detectados ya tienen tarjeta asignada en Board 60:
 2. **Rate-limiting / protección anti doble clic en servidor (`chat:send`, `game:start`, `night:action`):** Cubierto en **`#1038` (`F4.1`)**.
 3. **Pruebas de integración WebSocket Socket.IO real:** Cubierto en **`#1041` (`F5.1`)**.
 4. **Telemetría en `/api/health` (`uptimeSec` y `memoryMb`):** Cubierto en **`#1044` (`F6.1`)**.
+5. **Documentación viva:** `docs/TECH_CONTRACT.md` y `docs/ROADMAP_BATCHES.md` permanecen versionados en el repositorio y se actualizan ante cualquier cambio de contrato o hito.

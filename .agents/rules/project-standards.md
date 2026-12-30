@@ -20,6 +20,10 @@ Estas reglas aplican a todos los agentes especializados que trabajen en `C:\User
 * **PROHIBIDO ejecutar `git push` automático:** Todos los cambios permanecen en la rama local dedicada (`feature/BV-<id>` o `fix/BV-<id>`) para que Rodmaru valide la Demo y realice el push manualmente.
 * **PROHIBIDO crear o duplicar archivos en Ubuntu WSL** para scripts o configuraciones de este repositorio.
 
-## 4. Comunicación Técnica (ASD-STE100)
+## 4. Documentación Viva en el Repositorio (Obligatoria)
+* Todos los documentos generados en `docs/` (`GDD.md`, `NARRATIVE.md`, `VISUAL_STYLE_GUIDE.md`, `UI_WIREFRAMES.md`, `wireframes-visual.html`, `TECH_CONTRACT.md`, `ROADMAP_BATCHES.md`) y perfiles en `.agents/` permanecen versionados en el repositorio (local y remoto tras el `git push` manual de Rodmaru).
+* Cada vez que una tarjeta modifique reglas de juego, narrativa, paleta/UI, eventos Socket.IO o hitos del roadmap, el agente responsable debe actualizar el documento correspondiente en `docs/` dentro del mismo lote.
+
+## 5. Comunicación Técnica (ASD-STE100)
 * Redactar reportes, documentación y comentarios en oraciones cortas (máximo 25 palabras), voz activa y terminología consistente.
 * Separar hechos verificados en código/tests de supuestos pendientes de validación humana.

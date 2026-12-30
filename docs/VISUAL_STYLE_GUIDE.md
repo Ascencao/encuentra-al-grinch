@@ -51,9 +51,10 @@ Síntesis 100% procedural (cero archivos MP3/WAV externos) con desbloqueo autom�
 | `duendeSave()` | Salvación del Duende | Arpegio chispeante `square` |
 | `eliminatedThud()` | Eliminación de jugador | Caída retro grave |
 | `timerTick()` | Últimos 10 segundos | Tick corto (`45 ms`) |
-| `emojiPop()` | Emoji de espectador *(en revisión en `#1031`)* | Pop ascendente |
 | `chatPing()` | Mensaje de chat no leído | Ping suave de 2 notas |
 | `victoryFanfare(isGrinch)` | Pantalla de fin de partida | Fanfarria grave (Grinch) o triunfal (Polo Norte) |
+
+*(Nota: `emojiPop()` se retirará junto con `spectator:emoji` en `#1033` `F2.1`).*
 
 ## 6. Pendientes de Fase 3 — Trazabilidad en TepuyDesk
 * **Card `#1037` (`F3.3`):** Persistir estado `muted` y control de volumen maestro en `localStorage` dentro de `SoundEngine.ts`.

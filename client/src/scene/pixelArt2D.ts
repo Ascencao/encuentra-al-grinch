@@ -234,6 +234,40 @@ class PixelGrid {
     }
   }
 
+  /**
+   * 16-bit Selective Outlining (sel-out): softens upper lit silhouette edges using
+   * a darkened hue-shifted tone of the adjacent bright pixel while preserving crisp ink below.
+   */
+  outlineSelective(inkCol: string): void {
+    const copy = [...this.data];
+    const getCopy = (x: number, y: number): string | null => {
+      if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
+      return copy[y * this.w + x];
+    };
+    const topLitLimit = Math.floor(this.h * 0.45);
+
+    for (let y = 0; y < this.h; y += 1) {
+      for (let x = 0; x < this.w; x += 1) {
+        if (getCopy(x, y) !== null) continue;
+        const left = getCopy(x - 1, y);
+        const right = getCopy(x + 1, y);
+        const up = getCopy(x, y - 1);
+        const down = getCopy(x, y + 1);
+        if (!left && !right && !up && !down) continue;
+
+        if (y < topLitLimit && down && !up) {
+          const [r, g, b] = hexToRgb(down);
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (luma > 155) {
+            this.set(x, y, shadeHex(down, 0.42));
+            continue;
+          }
+        }
+        this.set(x, y, inkCol);
+      }
+    }
+  }
+
   mirrorHorizontal(): PixelGrid {
     const dst = new PixelGrid(this.w, this.h);
     for (let y = 0; y < this.h; y += 1) {
@@ -1924,7 +1958,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
     }
   }
 
-  g.outline(C.ink);
+  g.outlineSelective(C.ink);
   return g;
 }
 
@@ -1962,7 +1996,7 @@ export function getCharacterSprite2D(
     applyVillagerHair(grid, traits.hairStyle, baseView, hp, skin);
     applyVillagerFaceFeature(grid, traits.faceFeature, baseView);
     applyVillagerHeadAccessory(grid, traits.headAccessory, baseView, false);
-    grid.outline(C.ink);
+    grid.outlineSelective(C.ink);
   }
 
   if (facing === 'left') {

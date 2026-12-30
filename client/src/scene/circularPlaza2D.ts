@@ -88,7 +88,7 @@ function px(
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
-function fillPixelEllipse(
+export function fillPixelEllipse(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -137,25 +137,25 @@ function drawCobbleStone(
   isBorder: boolean,
   isNight: boolean
 ): void {
-  const darkRim = '#141226';
+  const darkRim = '#0e071a';
   const shadow = isNight
     ? isBorder
-      ? '#2b3154'
-      : '#3a426b'
+      ? '#202848'
+      : '#2b345c'
     : isBorder
     ? '#383e5c'
     : '#4a5272';
   const body = isNight
     ? isBorder
-      ? '#414a75'
-      : '#636e9c'
+      ? '#343e66'
+      : '#475280'
     : isBorder
     ? '#525a7c'
     : '#7e88a8';
   const hi = isNight
     ? isBorder
-      ? '#5b6694'
-      : '#8a98c4'
+      ? '#4b5888'
+      : '#6474a8'
     : isBorder
     ? '#6c7698'
     : '#aebad6';
@@ -926,11 +926,97 @@ function getGift3DSprites() {
 }
 
 // ============================================================
+// 5B. NORTH POLE WINTER CABIN (64x52 logical px, Day & Night)
+// ============================================================
+const cabinCache = new Map<string, HTMLCanvasElement>();
+function getNorthPoleCabinCanvas(variant: 0 | 1, isNight: boolean): HTMLCanvasElement {
+  const key = `${variant}|${isNight ? 'N' : 'D'}`;
+  const cached = cabinCache.get(key);
+  if (cached) return cached;
+
+  const sp = new SmallGrid(64, 52);
+  const wallBase = isNight ? (variant === 0 ? '#4d2c26' : '#462b34') : variant === 0 ? '#844e38' : '#78484c';
+  const wallHi = isNight ? (variant === 0 ? '#683d34' : '#5e3b46') : variant === 0 ? '#a46648' : '#965c60';
+  const wallDk = isNight ? '#2e181a' : '#542e22';
+  const snowTop = isNight ? '#7492c8' : '#ffffff';
+  const snowMid = isNight ? '#4c669e' : '#d4e8fc';
+  const snowSh = isNight ? '#344a7c' : '#9ec0ea';
+
+  // Stone chimney on right roof slope
+  sp.rect(44, 3, 9, 18, isNight ? '#46384c' : '#7a6672');
+  sp.rect(44, 3, 3, 18, isNight ? '#5f4e68' : '#9c8692');
+  sp.rect(50, 3, 3, 18, isNight ? '#2c2034' : '#54444e');
+  sp.rect(43, 2, 11, 3, snowTop);
+  sp.rect(43, 5, 11, 1, snowSh);
+
+  // Wooden log walls
+  sp.rect(9, 22, 46, 26, wallBase);
+  sp.rect(9, 22, 6, 26, wallHi);
+  sp.rect(49, 22, 6, 26, wallDk);
+  for (let ly = 26; ly < 47; ly += 4) {
+    sp.rect(9, ly, 46, 1, wallDk);
+    sp.rect(10, ly - 1, 20, 1, wallHi);
+  }
+  // Stone foundation
+  sp.rect(8, 45, 48, 4, isNight ? '#2b345c' : '#525a7c');
+  sp.rect(9, 45, 46, 1, isNight ? '#475280' : '#7e88a8');
+
+  // Steep pitched snow-laden roof
+  for (let r = 0; r < 17; r += 1) {
+    const rw = 16 + r * 3;
+    const rx = Math.round(32 - rw / 2);
+    const y = 7 + r;
+    const col = r < 5 ? snowTop : r < 12 ? snowMid : snowSh;
+    sp.rect(rx, y, rw, 1, col);
+    if (r === 16) {
+      sp.rect(rx - 1, y + 1, rw + 2, 2, snowMid);
+      for (let ix = rx; ix < rx + rw; ix += 5) {
+        sp.set(ix, y + 3, snowTop);
+      }
+    }
+  }
+  // Warm gable timber beam under eaves
+  sp.rect(12, 23, 40, 2, wallDk);
+
+  // Festive door with wreath
+  sp.rect(27, 30, 10, 18, wallDk);
+  sp.rect(28, 31, 8, 16, isNight ? '#5c3420' : '#8c5230');
+  sp.rect(29, 32, 3, 14, isNight ? '#764428' : '#a8683e');
+  sp.set(34, 39, '#f7c948');
+  // Mini holly wreath on door
+  sp.rect(30, 34, 4, 4, '#207c44');
+  sp.set(31, 35, '#3aae56');
+  sp.set(32, 36, '#e0223a');
+
+  // Two cozy glowing windows
+  [14, 41].forEach((wx) => {
+    sp.rect(wx - 1, 29, 10, 10, wallDk);
+    sp.rect(wx, 30, 8, 8, isNight ? '#f7c948' : '#8eb4dc');
+    if (isNight) {
+      sp.rect(wx + 1, 31, 6, 5, '#fff6a6');
+      sp.rect(wx + 1, 31, 2, 2, '#ffffff');
+    } else {
+      sp.rect(wx + 1, 31, 3, 3, '#d4e8fc');
+    }
+    sp.rect(wx + 3, 30, 2, 8, wallDk);
+    sp.rect(wx, 33, 8, 2, wallDk);
+    // Snowy windowsill
+    sp.rect(wx - 1, 38, 10, 2, snowTop);
+  });
+
+  sp.outline('#0e071a');
+  const canvas = sp.toCanvas();
+  cabinCache.set(key, canvas);
+  return canvas;
+}
+
+// ============================================================
 // 6. CACHED STATIC 2D 3/4-PERSPECTIVE OVAL PLAZA BACKDROP
 //    - Horizontal OVAL cobblestone plaza & central tree OVAL medallion (ry/rx ≈ 0.365)
 //    - 4 endless cross paths (2 left, 2 right)
-//    - Dense multi-size snow-covered evergreen forest & winter bushes
-//    - 4 Victorian wrought-iron lampposts
+//    - 2 cozy North Pole cabins on the northern ridge + snowy wooden fences
+//    - Dense multi-size snow-covered winter forest & bushes
+//    - 4 Victorian wrought-iron lampposts with dithered warm amber halos
 // ============================================================
 export interface PlazaGeometry {
   canvas: HTMLCanvasElement;
@@ -939,6 +1025,7 @@ export interface PlazaGeometry {
   plazaRx: number;
   plazaRy: number;
   treeFootY: number;
+  chimneys: Array<{ x: number; y: number }>;
 }
 
 const backdropCache = new Map<string, PlazaGeometry>();
@@ -966,10 +1053,11 @@ export function getCircularPlazaBackdropCanvas(
   const plazaRy = Math.max(62, Math.min(Math.round(plazaRx * 0.365), Math.floor(h * 0.29), 112));
   const treeFootY = centerY + Math.round(plazaRy * 0.06);
 
-  const snowBase = isNight ? '#5c75aa' : '#b0cef0';
-  const snowHi = isNight ? '#7590c6' : '#d4e8fc';
-  const snowTop = isNight ? '#96b2e4' : '#ecf8ff';
-  const snowSh = isNight ? '#41578a' : '#809ed0';
+  // Deepened twilight night snow for strong warm-vs-cool contrast with amber lamps and spotlights
+  const snowBase = isNight ? '#344a7c' : '#b0cef0';
+  const snowHi = isNight ? '#4c669e' : '#d4e8fc';
+  const snowTop = isNight ? '#7492c8' : '#ecf8ff';
+  const snowSh = isNight ? '#22325c' : '#809ed0';
 
   const hash = (n: number) => {
     const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -1140,9 +1228,33 @@ export function getCircularPlazaBackdropCanvas(
   type PropItem =
     | { kind: 'tree'; x: number; y: number; size: FillerTreeSize; tone: LeafTone }
     | { kind: 'bush'; x: number; y: number; variant: BushVariant }
-    | { kind: 'lamp'; x: number; y: number; isDouble: boolean };
+    | { kind: 'lamp'; x: number; y: number; isDouble: boolean }
+    | { kind: 'cabin'; x: number; y: number; variant: 0 | 1 }
+    | { kind: 'fence'; x: number; y: number; width: number };
 
   const props: PropItem[] = [];
+  const chimneys: Array<{ x: number; y: number }> = [];
+
+  // 2 Cozy North Pole cabins tucked along the northern ridge when vertical space permits
+  const northRidgeY = Math.round(centerY - plazaRy - 22);
+  if (northRidgeY >= 46 && w >= 360) {
+    const cabinOffset = Math.min(Math.round(plazaRx * 0.46), Math.round(w * 0.28));
+    const leftCabinX = Math.round(centerX - cabinOffset);
+    const rightCabinX = Math.round(centerX + cabinOffset);
+    props.push(
+      { kind: 'cabin', x: leftCabinX, y: northRidgeY, variant: 0 },
+      { kind: 'cabin', x: rightCabinX, y: northRidgeY, variant: 1 }
+    );
+    chimneys.push(
+      { x: leftCabinX + 16, y: northRidgeY - 48 },
+      { x: rightCabinX + 16, y: northRidgeY - 48 }
+    );
+    // Snowy wooden fence connecting the northern clearing between the two cabins
+    const fenceW = Math.max(48, Math.min(116, rightCabinX - leftCabinX - 74));
+    if (fenceW >= 48) {
+      props.push({ kind: 'fence', x: centerX, y: Math.round(centerY - plazaRy - 10), width: fenceW });
+    }
+  }
 
   // 4 Victorian Lampposts flanking the 4 plaza entrances
   props.push(
@@ -1169,7 +1281,10 @@ export function getCircularPlazaBackdropCanvas(
       if (hash(cellIdx * 19 + 5) < 0.22) continue;
 
       const nearFixture = props.some(
-        (p) => p.kind === 'lamp' && Math.hypot(p.x - tx, p.y - ty) < 34
+        (p) =>
+          (p.kind === 'lamp' && Math.hypot(p.x - tx, p.y - ty) < 34) ||
+          (p.kind === 'cabin' && Math.abs(p.x - tx) < 44 && Math.abs(p.y - ty) < 36) ||
+          (p.kind === 'fence' && Math.abs(p.x - tx) < p.width / 2 + 16 && Math.abs(p.y - ty) < 22)
       );
       if (nearFixture) continue;
 
@@ -1212,7 +1327,9 @@ export function getCircularPlazaBackdropCanvas(
       if (props.some((p) => p.kind === 'tree' && Math.abs(p.x - tx) < 14 && Math.abs(p.y - ty) < 8)) continue;
 
       const nearFixture = props.some(
-        (p) => p.kind === 'lamp' && Math.hypot(p.x - tx, p.y - ty) < 24
+        (p) =>
+          (p.kind === 'lamp' && Math.hypot(p.x - tx, p.y - ty) < 24) ||
+          (p.kind === 'cabin' && Math.abs(p.x - tx) < 38 && Math.abs(p.y - ty) < 24)
       );
       if (nearFixture) continue;
 
@@ -1253,11 +1370,39 @@ export function getCircularPlazaBackdropCanvas(
       ctx.drawImage(sp, Math.round(p.x - sp.width / 2), Math.round(p.y - sp.height + 4));
       return;
     }
+    if (p.kind === 'cabin') {
+      const sp = getNorthPoleCabinCanvas(p.variant, isNight);
+      fillPixelEllipse(ctx, p.x + 6, p.y + 1, 34, 8, isNight ? 'rgba(14, 7, 26, 0.58)' : 'rgba(64, 82, 138, 0.46)');
+      if (isNight) {
+        // Warm window spill onto snow below cabin
+        fillDitherEllipse(ctx, p.x - 14, p.y + 2, 16, 6, 'rgba(247, 201, 72, 0.24)');
+        fillDitherEllipse(ctx, p.x + 14, p.y + 2, 16, 6, 'rgba(247, 201, 72, 0.24)');
+      }
+      ctx.drawImage(sp, Math.round(p.x - sp.width / 2), Math.round(p.y - sp.height + 3));
+      return;
+    }
+    if (p.kind === 'fence') {
+      const x0 = Math.round(p.x - p.width / 2);
+      const y0 = Math.round(p.y - 9);
+      // Horizontal rails + snow cap
+      px(ctx, x0, y0 + 2, p.width, 2, '#0e071a');
+      px(ctx, x0, y0 + 3, p.width, 2, isNight ? '#523026' : '#7c4c34');
+      px(ctx, x0, y0 + 6, p.width, 2, isNight ? '#3c201c' : '#5e3624');
+      px(ctx, x0, y0 + 1, p.width, 2, snowTop);
+      // Vertical posts
+      for (let fx = x0; fx <= x0 + p.width - 3; fx += 12) {
+        px(ctx, fx - 1, y0 - 1, 5, 11, '#0e071a');
+        px(ctx, fx, y0, 3, 9, isNight ? '#683d34' : '#8c563a');
+        px(ctx, fx + 2, y0, 1, 9, isNight ? '#3c201c' : '#542e22');
+        px(ctx, fx, y0 - 1, 3, 2, snowTop);
+      }
+      return;
+    }
     // Lamps are OFF during day (no light pool), and BRIGHTLY LIT at night (strong multi-layer warm illumination!)
     if (isNight) {
-      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 76 : 60, p.isDouble ? 28 : 22, 'rgba(255, 194, 64, 0.22)');
-      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 50 : 38, p.isDouble ? 18 : 14, 'rgba(255, 214, 92, 0.36)');
-      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 26 : 20, p.isDouble ? 10 : 8, 'rgba(255, 244, 168, 0.48)');
+      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 80 : 64, p.isDouble ? 30 : 24, 'rgba(217, 138, 54, 0.24)');
+      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 52 : 40, p.isDouble ? 19 : 15, 'rgba(247, 201, 72, 0.38)');
+      fillDitherEllipse(ctx, p.x, p.y, p.isDouble ? 26 : 20, p.isDouble ? 10 : 8, 'rgba(255, 246, 166, 0.48)');
     }
     fillPixelEllipse(ctx, p.x + (p.isDouble ? 8 : 6), p.y + 2, p.isDouble ? 11 : 8, 3, isNight ? 'rgba(26, 36, 76, 0.68)' : 'rgba(68, 86, 144, 0.65)');
     const sp = p.isDouble ? doubleLamp : singleLamp;
@@ -1273,7 +1418,7 @@ export function getCircularPlazaBackdropCanvas(
     }
   });
 
-  const result: PlazaGeometry = { canvas, centerX, centerY, plazaRx, plazaRy, treeFootY };
+  const result: PlazaGeometry = { canvas, centerX, centerY, plazaRx, plazaRy, treeFootY, chimneys };
   backdropCache.set(key, result);
   return result;
 }

@@ -13,6 +13,7 @@ import {
   drawFlyingBird2D,
   drawSnowySpotlightBackdrop2D,
   drawSpotlight2D,
+  fillPixelEllipse,
   getCircularPlazaBackdropCanvas
 } from './circularPlaza2D';
 import { soundEngine } from '../audio/SoundEngine';
@@ -112,9 +113,8 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(1, rect.width || window.innerWidth);
       const cssH = Math.max(1, rect.height || window.innerHeight);
-      // Use a single uniform pixel scale across X and Y so characters and props NEVER stretch or squish!
-      const basePixelSize = cssW < 640 ? Math.max(1, Math.min(1.45, cssW / 380)) : PIXEL_SIZE;
-      const uniformPixelSize = Math.max(0.5, Math.min(basePixelSize, cssW / 320, cssH / 220));
+      // Strict integer pixel scale (2x on desktop, 1x on narrow/short mobile viewports) to eliminate mixels
+      const uniformPixelSize = cssW >= 640 && cssH >= 440 ? PIXEL_SIZE : 1;
       const logicalW = Math.max(1, Math.round(cssW / uniformPixelSize));
       const logicalH = Math.max(1, Math.round(cssH / uniformPixelSize));
       if (canvas.width !== logicalW || canvas.height !== logicalH) {
@@ -161,6 +161,25 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
 
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(geo.canvas, 0, 0);
+
+      // Gentle animated chimney smoke puffs rising from the northern cabins (1x1 / 2x2 logical px)
+      geo.chimneys.forEach((ch, ci) => {
+        for (let p = 0; p < 3; p += 1) {
+          const cycle = (timeSec * 0.55 + ci * 0.45 + p * 0.33) % 1;
+          const sy = Math.round(ch.y - cycle * 16);
+          const sx = Math.round(ch.x + Math.sin(cycle * Math.PI * 2 + ci) * 2.2);
+          ctx.fillStyle =
+            cycle > 0.72
+              ? isNight
+                ? 'rgba(116, 146, 200, 0.38)'
+                : 'rgba(212, 232, 252, 0.45)'
+              : isNight
+              ? '#7492c8'
+              : '#ecf8ff';
+          ctx.fillRect(sx, sy, cycle < 0.5 ? 2 : 1, cycle < 0.5 ? 2 : 1);
+        }
+      });
+
       if (isNight && focusedSprite) {
         drawSpotlight2D(ctx, focusedSprite.x, focusedSprite.footY, true);
       }
@@ -208,11 +227,17 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
           hopOffset = Math.round(Math.sin(easeOutCubic(next) * Math.PI) * 7);
         }
 
-        // Crisp twilight shadow on snow
-        ctx.fillStyle = isNight ? 'rgba(20, 26, 56, 0.58)' : 'rgba(68, 86, 144, 0.52)';
-        ctx.fillRect(x - 12, footY - 2, 24, 4);
+        // Crisp elliptical 3/4 twilight shadow on snow (matches plaza ry/rx perspective)
+        fillPixelEllipse(
+          ctx,
+          x,
+          footY,
+          13,
+          4,
+          isNight ? 'rgba(14, 7, 26, 0.56)' : 'rgba(56, 74, 128, 0.46)'
+        );
 
-        // Selection / active player highlight tile on snow
+        // Selection / active player highlight ellipse on snow
         if (isSelected || isHighlighted || isHovered || isMe) {
           const ringColor = isSelected
             ? '#f7c948'
@@ -221,10 +246,8 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
             : isMe
             ? '#3df2e6'
             : '#6c3fd1';
-          ctx.fillStyle = ringColor;
-          ctx.fillRect(x - 15, footY - 3, 30, 6);
-          ctx.fillStyle = isNight ? '#7c98ca' : '#d4e8fc';
-          ctx.fillRect(x - 13, footY - 2, 26, 4);
+          fillPixelEllipse(ctx, x, footY, 16, 5.5, ringColor);
+          fillPixelEllipse(ctx, x, footY, 13, 4, isNight ? '#4c669e' : '#d4e8fc');
         }
 
         const frame: 0 | 1 | 2 = !player.alive
@@ -248,14 +271,14 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         const drawX = Math.round(x - SPRITE_W / 2);
         const drawY = Math.round(footY - SPRITE_H - hopOffset - (isHovered ? 2 : 0));
 
-        // 1.4 Night lighting on sprites: cool blue-night tint unless under the active spotlight
+        // 1.4 Night lighting on sprites: cool blue-night tint preserving outline crispness unless under spotlight
         const isSpotlightTarget = isNight && focusId === player.id;
         if (isNight && !isSpotlightTarget) {
           tintCtx.globalCompositeOperation = 'source-over';
           tintCtx.clearRect(0, 0, SPRITE_W, SPRITE_H);
           tintCtx.drawImage(sprite, 0, 0);
           tintCtx.globalCompositeOperation = 'source-atop';
-          tintCtx.fillStyle = 'rgba(22, 42, 92, 0.40)';
+          tintCtx.fillStyle = 'rgba(18, 32, 74, 0.34)';
           tintCtx.fillRect(0, 0, SPRITE_W, SPRITE_H);
           ctx.drawImage(tintCanvas, drawX, drawY);
         } else {

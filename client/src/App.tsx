@@ -5,9 +5,6 @@ import { HomeScreen, LobbyOverlay } from './components/HomeAndLobby';
 import { GameHud } from './components/GameHud';
 import { RoleStorytellingModal } from './components/RoleStorytellingModal';
 import { RulesModal } from './components/RulesModal';
-import { CinematicGalleryPreview } from './components/ResultCinematicOverlay';
-import { ExpertPreviewGallery } from './components/ExpertPreviewGallery';
-import { NotFoundProposalsPreview } from './components/NotFoundProposalsPreview';
 import { NotFoundPage } from './components/NotFoundPage';
 import { AvatarTraits, PublicPlayer } from '../../shared/types';
 
@@ -224,27 +221,6 @@ export const App: React.FC = () => {
           />
         </div>
         <NotFoundPage />
-      </div>
-    );
-  }
-  const preview = new URLSearchParams(window.location.search).get('preview');
-  if (preview === 'animations') return <CinematicGalleryPreview />;
-  if (preview === 'expert') return <ExpertPreviewGallery />;
-  if (preview === '404') return <NotFoundProposalsPreview />;
-  if (preview === 'reconnecting') {
-    return (
-      <div className="relative w-full h-full min-h-screen bg-px-bg overflow-hidden">
-        <div className="fixed inset-0 z-0">
-          <VillageScene2D
-            players={HOME_PREVIEW_PLAYERS}
-            myPlayerId=""
-            phase="LOBBY"
-            selectedPlayerId={null}
-            highlightedPlayerId={null}
-            onSelectPlayer={() => undefined}
-          />
-        </div>
-        <ReconnectingSkeleton code="MLJZT" onCancel={() => (window.location.href = '/')} />
       </div>
     );
   }
