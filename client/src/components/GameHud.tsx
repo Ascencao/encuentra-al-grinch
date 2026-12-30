@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
-  History,
   MessageSquare,
   Moon,
   RotateCcw,
@@ -77,9 +76,8 @@ export const GameHud: React.FC = () => {
   const [chatText, setChatText] = useState('');
   const [morningDismissedRound, setMorningDismissedRound] = useState<number | null>(null);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [hideSecret, setHideSecret] = useState(false);
-  const [showAllRoundsClues, setShowAllRoundsClues] = useState(false);
+  const [mobileDebateTab, setMobileDebateTab] = useState<'vote' | 'clues'>('vote');
   const [confirmClose, setConfirmClose] = useState(false);
   const [submittingClue, setSubmittingClue] = useState(false);
   const [submittingChat, setSubmittingChat] = useState(false);
@@ -111,7 +109,6 @@ export const GameHud: React.FC = () => {
   const myRole = room.me.role;
   const isFullscreenDebate = room.phase === 'DAY_DEBATE' && chatOpen;
   const roundClues = room.clues.filter((c) => c.round === room.round);
-  const displayedDebateClues = showAllRoundsClues ? room.clues : roundClues;
   const myRoundClue = roundClues.find((c) => c.playerId === room.me.playerId);
   const alivePlayers = room.players.filter((p) => p.alive);
   const aliveConnectedPlayers = alivePlayers.filter((p) => p.connected);
@@ -195,54 +192,6 @@ export const GameHud: React.FC = () => {
         />
       )}
 
-      {/* ROUND HISTORY NOTEBOOK MODAL */}
-      {historyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-px-ink/90">
-          <div className="w-full max-w-lg max-h-[86vh] flex flex-col">
-            <div className="flex items-end justify-between pl-2 pr-1">
-              <div className="px-3 py-1 bg-[#ffe278] text-[#2a1828] font-bold text-xs sm:text-sm uppercase border-[3px] border-b-0 border-[#2a1828]">
-                Historial de rondas
-              </div>
-              <button
-                onClick={() => {
-                  soundEngine.clayTap();
-                  setHistoryOpen(false);
-                }}
-                className="pixel-btn mb-1 p-1.5 bg-[#ff8a96] text-[#2a1828]"
-                aria-label="Cerrar historial"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="pixel-manila-folder p-2.5 sm:p-3.5 flex-1 min-h-0 flex flex-col">
-              <div className="pixel-notebook-paper flex-1 overflow-y-auto pl-9 pr-4 py-3 space-y-2.5">
-                {room.history.length === 0 ? (
-                  <p className="text-sm font-medium text-[#2c223c]">
-                    Aún no terminó ninguna noche en esta partida.
-                  </p>
-                ) : (
-                  room.history.map((rep) => (
-                    <div
-                      key={rep.round}
-                      className="p-2.5 bg-[#fffcf0]/90 border-2 border-[#2a1828] space-y-1"
-                    >
-                      <div className="text-xs font-bold uppercase text-[#8a4c16]">
-                        Ronda {rep.round}
-                      </div>
-                      {rep.lines.map((line, i) => (
-                        <p key={i} className="text-sm text-[#1c1228] leading-snug">
-                          • {line}
-                        </p>
-                      ))}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* TOP SOLID PIXEL BAR (single clean row on mobile, rich info on desktop) */}
       <header className="fixed top-0 inset-x-0 z-20 p-2 sm:p-3 safe-top flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 pixel-panel px-2.5 sm:px-3 py-1.5 min-w-0">
@@ -307,21 +256,6 @@ export const GameHud: React.FC = () => {
             </div>
           )}
 
-          {room.history.length > 0 && (
-            <button
-              onClick={() => {
-                soundEngine.clayTap();
-                setHistoryOpen(true);
-              }}
-              className="pixel-btn flex items-center gap-1 p-2 sm:px-2.5 bg-px-panel text-px-ice text-xs sm:text-sm font-bold uppercase"
-              aria-label="Historial de rondas"
-              title="Historial de rondas"
-            >
-              <History className="w-4 h-4" />
-              <span className="hidden sm:inline">{room.history.length}</span>
-            </button>
-          )}
-
           <button
             onClick={() => setChatOpen(!chatOpen)}
             className="pixel-btn relative p-2 bg-px-panel text-px-snow"
@@ -381,7 +315,13 @@ export const GameHud: React.FC = () => {
 
       {/* SOLID PIXEL CHAT — ALWAYS opens fullscreen in all phases */}
       {chatOpen && (
-        <aside className="fixed inset-2 sm:inset-4 top-16 sm:top-16 bottom-2 sm:bottom-4 safe-bottom z-30 pixel-panel animate-pixel-in flex flex-col">
+        <aside
+          className={`fixed z-30 safe-bottom pixel-panel animate-pixel-in flex flex-col ${
+            isFullscreenDebate
+              ? 'inset-x-2 top-16 bottom-[46dvh] sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[390px]'
+              : 'inset-2 sm:inset-4 top-16 sm:top-16 bottom-2 sm:bottom-4'
+          }`}
+        >
           <div className="shrink-0 pixel-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-px-gold" />
@@ -394,22 +334,6 @@ export const GameHud: React.FC = () => {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              {isFullscreenDebate && isAlive && (
-                <button
-                  disabled={myReady}
-                  onClick={markReady}
-                  className={`pixel-btn flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-bold uppercase disabled:opacity-75 ${
-                    myReady
-                      ? 'bg-px-surface text-px-duende border-px-duende'
-                      : 'bg-px-duende text-px-ink'
-                  }`}
-                >
-                  <Moon className="w-4 h-4" />
-                  {myReady
-                    ? `Esperando (${readyCount}/${aliveConnectedPlayers.length})`
-                    : `Pasar a la noche (${readyCount}/${aliveConnectedPlayers.length})`}
-                </button>
-              )}
               <button
                 onClick={() => setChatOpen(false)}
                 className="pixel-btn p-1.5 bg-px-surface text-px-snow"
@@ -419,74 +343,6 @@ export const GameHud: React.FC = () => {
               </button>
             </div>
           </div>
-
-          {/* Delicate visual strip showing EVERY alive participant's readiness status */}
-          {isFullscreenDebate && (
-            <NightReadyStrip
-              players={alivePlayers}
-              readyCount={readyCount}
-              totalConnected={aliveConnectedPlayers.length}
-              className="shrink-0 px-4 py-2 bg-px-panel border-b-2 border-px-surface"
-            />
-          )}
-
-          {/* Non-lethal suspicion vote bar in DAY_DEBATE (B-02 + B-06.3) */}
-          {isFullscreenDebate && isAlive && (
-            <SuspicionVoteBar
-              players={alivePlayers}
-              myPlayerId={room.me.playerId}
-              votesByPlayerId={room.suspicion.votesByPlayerId}
-              onVote={(targetId) => void voteSuspicion(targetId)}
-              className="shrink-0 px-4 py-2 bg-px-bg border-b-2 border-px-surface"
-            />
-          )}
-
-          {/* Unified Grinch word guess box in DAY_DEBATE (B-04) */}
-          {isFullscreenDebate && showGrinchWordGuess && (
-            <div className="shrink-0 px-4 py-2 bg-px-panel border-b-2 border-px-surface">
-              <GrinchWordGuessBox
-                canGuess={room.me.grinchCanGuessWord}
-                failedThisRound={room.me.grinchLastGuessFailedRound === room.round}
-                feedback={grinchGuessFeedback}
-                onClearFeedback={() => setGrinchGuessFeedback(null)}
-                onGuess={(word) => guessSecretWord(word)}
-              />
-            </div>
-          )}
-
-          {/* Integrated clues when fullscreen debate is open */}
-          {isFullscreenDebate && room.clues.length > 0 && (
-            <div className="shrink-0 p-3 bg-px-bg border-b-2 border-px-border space-y-2 max-h-48 overflow-y-auto">
-              {room.round > 1 && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase text-px-ice">
-                    {showAllRoundsClues ? 'Pistas (todas las rondas)' : `Pistas · Ronda ${room.round}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.clayTap();
-                      setShowAllRoundsClues((v) => !v);
-                    }}
-                    className="pixel-btn px-2 py-0.5 bg-px-surface text-px-gold text-xs font-bold uppercase"
-                  >
-                    {showAllRoundsClues ? 'Solo ronda actual' : 'Ver rondas anteriores'}
-                  </button>
-                </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {displayedDebateClues.map((c) => (
-                  <div key={`${c.playerId}-${c.round}`} className="pixel-subpanel px-3 py-2 text-sm">
-                    {showAllRoundsClues && (
-                      <span className="text-xs text-px-ice mr-1">[R{c.round}]</span>
-                    )}
-                    <span className="font-bold text-px-gold">{c.playerName}: </span>
-                    <span className="text-px-snow">{c.text}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* Chat messages stream */}
           <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5 text-base">
@@ -564,13 +420,31 @@ export const GameHud: React.FC = () => {
         </aside>
       )}
 
-      {/* PHASE ACTION BOTTOM BAR (hidden when fullscreen debate chat or cinematic overlay covers screen) */}
+      {/* PHASE ACTION PANEL:
+          - NIGHT_ACTIONS on desktop (lg+): right side-panel keeping full nocturnal plaza & spotlight clear (Wireframe 5)
+          - DAY_DEBATE on desktop (sm+): compact bottom-left panel beside right chat panel (Wireframe 4)
+          - Mobile (<sm): compact bottom panel keeping upper plaza & cabins visible */}
       {room.phase !== 'LOBBY' &&
         room.phase !== 'ROLE_REVEAL' &&
-        !isFullscreenDebate &&
         !showCinematicOverlay && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-2 sm:p-4 safe-bottom flex justify-center">
-          <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl p-3 sm:p-4 max-h-[56dvh] flex flex-col gap-2.5">
+        <div
+          className={`pointer-events-none fixed z-20 safe-bottom ${
+            room.phase === 'NIGHT_ACTIONS'
+              ? 'inset-x-0 bottom-0 p-2 sm:p-4 lg:inset-x-auto lg:right-4 lg:top-16 lg:bottom-4 lg:p-0 flex justify-center lg:block'
+              : `inset-x-0 bottom-0 p-2 sm:p-4 flex justify-center ${
+                  isFullscreenDebate ? 'sm:pr-[422px]' : ''
+                }`
+          }`}
+        >
+          <div
+            className={`pointer-events-auto pixel-panel animate-pixel-in p-3 sm:p-4 flex flex-col gap-2.5 ${
+              room.phase === 'NIGHT_ACTIONS'
+                ? 'w-full max-w-3xl lg:w-[380px] max-h-[46dvh] lg:max-h-full lg:h-full'
+                : isFullscreenDebate
+                ? 'w-full max-w-3xl max-h-[42dvh] sm:max-h-[44dvh]'
+                : 'w-full max-w-3xl max-h-[52dvh]'
+            }`}
+          >
             {/* Compact Role + 4-Step Round Progress + Collapse Toggle */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-px-surface">
               <div className="flex items-center gap-2 min-w-0">
@@ -740,7 +614,38 @@ export const GameHud: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Delicate night-ready strip in compact fallback too */}
+                {/* Mobile compact tabs (Wireframe 4 Mobile: Voto | Pistas | Chat | Listo) */}
+                <div className="flex sm:hidden items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setMobileDebateTab('vote')}
+                    className={`pixel-btn px-2.5 py-1 text-xs font-bold uppercase ${
+                      mobileDebateTab === 'vote' ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
+                    }`}
+                  >
+                    Voto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDebateTab('clues')}
+                    className={`pixel-btn px-2.5 py-1 text-xs font-bold uppercase ${
+                      mobileDebateTab === 'clues' ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
+                    }`}
+                  >
+                    Pistas ({roundClues.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(!chatOpen)}
+                    className={`pixel-btn px-2.5 py-1 text-xs font-bold uppercase ${
+                      chatOpen ? 'bg-px-cyan text-px-ink' : 'bg-px-surface text-px-snow'
+                    }`}
+                  >
+                    Chat
+                  </button>
+                </div>
+
+                {/* Delicate night-ready strip */}
                 <NightReadyStrip
                   players={alivePlayers}
                   readyCount={readyCount}
@@ -748,13 +653,15 @@ export const GameHud: React.FC = () => {
                 />
 
                 {isAlive && (
-                  <SuspicionVoteBar
-                    players={alivePlayers}
-                    myPlayerId={room.me.playerId}
-                    votesByPlayerId={room.suspicion.votesByPlayerId}
-                    onVote={(targetId) => void voteSuspicion(targetId)}
-                    className="pixel-subpanel p-2.5"
-                  />
+                  <div className={mobileDebateTab === 'vote' ? 'block' : 'hidden sm:block'}>
+                    <SuspicionVoteBar
+                      players={alivePlayers}
+                      myPlayerId={room.me.playerId}
+                      votesByPlayerId={room.suspicion.votesByPlayerId}
+                      onVote={(targetId) => void voteSuspicion(targetId)}
+                      className="pixel-subpanel p-2.5"
+                    />
+                  </div>
                 )}
 
                 {showGrinchWordGuess && (
@@ -768,7 +675,11 @@ export const GameHud: React.FC = () => {
                 )}
 
                 {roundClues.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div
+                    className={`${
+                      mobileDebateTab === 'clues' ? 'grid' : 'hidden sm:grid'
+                    } grid-cols-1 sm:grid-cols-2 gap-2`}
+                  >
                     {roundClues.map((c) => (
                       <div key={`${c.playerId}-${c.round}`} className="pixel-subpanel p-2.5 text-sm">
                         <span className="font-bold text-px-gold">{c.playerName}: </span>

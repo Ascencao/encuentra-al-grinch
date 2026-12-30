@@ -48,10 +48,13 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
         {/* TOP-LEFT MANILA FOLDER TAB + COUNTDOWN */}
         <div className="flex items-end justify-between gap-2 pl-2 pr-1">
           <div
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#ffe278] text-[#2a1828] font-bold text-xs sm:text-sm uppercase tracking-wider border-[3px] border-b-0 border-[#2a1828]"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#ffe278] text-[#0e071a] font-bold text-xs sm:text-sm uppercase tracking-wider border-2 border-b-0 border-[#0e071a]"
             style={{ boxShadow: 'inset 2px 2px 0 #fff7c2' }}
           >
             <span>Tu rol secreto</span>
+            <span className="px-1.5 py-0.5 bg-[#0e071a] text-[#ffe278] text-[11px]">
+              Paso {stepIdx + 1}/{story.steps.length}
+            </span>
           </div>
           <div className="mb-1">
             <CountdownBadge phaseEndsAt={room.phaseEndsAt} />
@@ -90,8 +93,8 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
 
               {/* Taped pixel spotlight stage */}
               <div
-                className="p-1 bg-[#ffffff] border-2 border-[#2a1828]"
-                style={{ boxShadow: '3px 3px 0 #b8a878' }}
+                className="p-1 bg-[#ffffff] border-2 border-[#0e071a]"
+                style={{ boxShadow: '4px 4px 0 #b8a878' }}
               >
                 <RoleSpotlight2D
                   traits={mePlayer.avatar}
@@ -159,25 +162,45 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                   style={{ backgroundColor: theme.bg }}
                 />
               </div>
+            </div>
 
-              {/* Section tabs + Ready button */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex gap-1.5">
-                  {story.steps.map((s, i) => (
-                    <button
-                      key={s.heading}
-                      type="button"
-                      onClick={() => pickStep(i)}
-                      className="pixel-btn px-2.5 py-1.5 text-xs sm:text-sm font-bold uppercase"
-                      style={{
-                        backgroundColor: i === stepIdx ? theme.bg : '#f4e4b4',
-                        color: '#1c1228'
-                      }}
-                    >
-                      {s.heading}
-                    </button>
-                  ))}
-                </div>
+            {/* Pinned footer controls (always visible on mobile & desktop, matching wireframe 3) */}
+            <div className="shrink-0 pl-9 pr-3 sm:pl-11 sm:pr-5 py-2.5 border-t-2 border-[#2a1828]/25 bg-[#fff4c4] space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {story.steps.map((s, i) => (
+                  <button
+                    key={s.heading}
+                    type="button"
+                    onClick={() => pickStep(i)}
+                    className="pixel-btn px-2 py-1 text-xs font-bold uppercase"
+                    style={{
+                      backgroundColor: i === stepIdx ? theme.bg : '#f4e4b4',
+                      color: '#1c1228'
+                    }}
+                  >
+                    {i + 1}. {s.heading}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {stepIdx > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => pickStep(stepIdx - 1)}
+                    className="pixel-btn py-2 bg-[#f4e4b4] text-[#1c1228] text-xs sm:text-sm font-bold uppercase"
+                  >
+                    ← Anterior
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => pickStep(Math.min(story.steps.length - 1, stepIdx + 1))}
+                    className="pixel-btn py-2 bg-[#ffe278] text-[#1c1228] text-xs sm:text-sm font-bold uppercase"
+                  >
+                    Siguiente →
+                  </button>
+                )}
 
                 <button
                   disabled={sentReady || mePlayer.readyForNextPhase}
@@ -186,12 +209,12 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                     setSentReady(true);
                     onReady();
                   }}
-                  className="pixel-btn flex items-center gap-1.5 px-3.5 py-1.5 bg-[#7ae88e] text-[#1c1228] text-xs sm:text-sm font-bold uppercase disabled:opacity-60"
+                  className="pixel-btn flex items-center justify-center gap-1.5 py-2 bg-[#7ae88e] text-[#1c1228] text-xs sm:text-sm font-bold uppercase disabled:opacity-60"
                 >
                   <CheckSquare className="w-4 h-4" />
                   {sentReady || mePlayer.readyForNextPhase
                     ? `Esperando (${room.players.filter((p) => p.connected && p.readyForNextPhase).length}/${room.players.filter((p) => p.connected).length})`
-                    : `Entendido, listo (${room.players.filter((p) => p.connected && p.readyForNextPhase).length}/${room.players.filter((p) => p.connected).length})`}
+                    : `Entendido (${room.players.filter((p) => p.connected && p.readyForNextPhase).length}/${room.players.filter((p) => p.connected).length})`}
                 </button>
               </div>
             </div>

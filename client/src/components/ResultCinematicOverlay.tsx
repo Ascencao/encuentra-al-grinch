@@ -1055,7 +1055,7 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
                             soundEngine.stepSwipe();
                             setBeatIdx(i);
                           }}
-                          className={`h-2.5 border border-px-ink ${
+                          className={`h-2.5 border-2 border-[#0e071a] ${
                             i === beatIdx ? 'w-6 bg-px-gold' : 'w-2.5 bg-px-surface'
                           }`}
                           aria-label={`Escena ${i + 1}`}
@@ -1115,16 +1115,16 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
               <RoleResultGrid players={room.players} />
 
               {isHost && (
-                <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={() => {
                       soundEngine.clayTap();
                       onRestartGame();
                     }}
-                    className="pixel-btn flex items-center gap-1.5 px-4 py-2 bg-px-grinch text-px-ink text-sm font-bold uppercase"
+                    className="pixel-btn flex items-center justify-center gap-1.5 px-4 py-2.5 bg-px-grinch text-px-ink text-sm font-bold uppercase"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Nueva partida
+                    Volver al Lobby
                   </button>
                   <button
                     onClick={() => {
@@ -1136,12 +1136,12 @@ export const ResultCinematicOverlay: React.FC<ResultCinematicOverlayProps> = ({
                       setConfirmClose(false);
                       onCloseRoom();
                     }}
-                    className={`pixel-btn flex items-center gap-1.5 px-4 py-2 text-sm font-bold uppercase ${
+                    className={`pixel-btn flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-bold uppercase ${
                       confirmClose ? 'bg-px-gold text-px-ink' : 'bg-px-santa text-px-ink'
                     }`}
                   >
                     <Trash2 className="w-4 h-4" />
-                    {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar'}
+                    {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar sala'}
                   </button>
                 </div>
               )}

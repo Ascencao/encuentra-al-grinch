@@ -110,10 +110,10 @@ export const RoleResultGrid: React.FC<{
               style={{
                 backgroundColor: theme.bgDark,
                 borderColor: theme.border,
-                boxShadow: `inset 0 -4px 0 ${theme.bg}, 3px 3px 0 #070314`
+                boxShadow: `inset 0 -4px 0 ${theme.bg}, 4px 4px 0 #0e071a`
               }}
             >
-              <div className="shrink-0" style={{ backgroundColor: theme.bg, border: '2px solid #070314' }}>
+              <div className="shrink-0" style={{ backgroundColor: theme.bg, border: '2px solid #0e071a' }}>
                 <RoleFace role={role} scale={2} />
               </div>
               <div className="min-w-0 flex flex-col gap-0.5">
@@ -145,10 +145,10 @@ export const RoleResultGrid: React.FC<{
           style={{
             backgroundColor: renoTheme.bgDark,
             borderColor: renoTheme.border,
-            boxShadow: `inset 0 -4px 0 ${renoTheme.bg}, 3px 3px 0 #070314`
+            boxShadow: `inset 0 -4px 0 ${renoTheme.bg}, 4px 4px 0 #0e071a`
           }}
         >
-          <div className="shrink-0" style={{ backgroundColor: renoTheme.bg, border: '2px solid #070314' }}>
+          <div className="shrink-0" style={{ backgroundColor: renoTheme.bg, border: '2px solid #0e071a' }}>
             <RoleFace role="RENO" scale={2} />
           </div>
           <div className="flex flex-wrap gap-1.5 pt-0.5">

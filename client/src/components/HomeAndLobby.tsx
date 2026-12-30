@@ -67,16 +67,12 @@ export const HomeScreen: React.FC = () => {
   const { createRoom, joinRoom, error, notice, setRulesOpen, muted, toggleMuted, connected } =
     useGameStore();
 
-  const [mode, setMode] = useState<'create' | 'join'>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('sala') ? 'join' : 'create';
-  });
   const [name, setName] = useState('');
   const [code, setCode] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return (params.get('sala') || '').toUpperCase();
   });
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [slowWake, setSlowWake] = useState(false);
   const [quickGuideOpen, setQuickGuideOpen] = useState(false);
 
@@ -92,7 +88,7 @@ export const HomeScreen: React.FC = () => {
   React.useEffect(() => {
     const url = new URL(window.location.href);
     const trimmed = code.trim().toUpperCase();
-    if (mode === 'join' && trimmed) {
+    if (trimmed) {
       url.searchParams.set('sala', trimmed);
     } else {
       url.searchParams.delete('sala');
@@ -102,27 +98,34 @@ export const HomeScreen: React.FC = () => {
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [code, mode]);
+  }, [code]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    setBusy(true);
+    if (busy || !name.trim()) return;
+    setBusy('create');
     soundEngine.clayTap();
-    if (mode === 'create') {
-      await createRoom({ name });
-    } else {
-      await joinRoom({ name, code });
-    }
-    setBusy(false);
+    await createRoom({ name: name.trim() });
+    setBusy(null);
   };
 
+  const handleJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !name.trim() || !code.trim()) return;
+    setBusy('join');
+    soundEngine.clayTap();
+    await joinRoom({ name: name.trim(), code: code.trim().toUpperCase() });
+    setBusy(null);
+  };
+
+  const hasPresetCode = code.trim().length >= 4;
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative z-10">
-      <div className="fixed top-4 right-4 flex items-center gap-2 z-20">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-end sm:justify-center p-3 sm:p-4 safe-bottom relative z-10">
+      <div className="fixed top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2 z-20 safe-top">
         <button
           onClick={() => setRulesOpen(true)}
-          className="pixel-btn flex items-center gap-1.5 px-3.5 py-2 bg-px-panel text-px-gold text-sm font-bold uppercase"
+          className="pixel-btn flex items-center gap-1.5 px-3 py-2 bg-px-panel text-px-gold text-xs sm:text-sm font-bold uppercase"
         >
           <BookOpen className="w-4 h-4" />
           Reglas
@@ -137,63 +140,49 @@ export const HomeScreen: React.FC = () => {
       </div>
 
       <div className="pixel-panel animate-pixel-in w-full max-w-md">
-        <div className="pixel-header-strip px-5 py-4 flex items-center gap-3">
-          <div className="w-11 h-11 bg-px-grinch border-2 border-px-ink flex items-center justify-center shrink-0">
-            <Snowflake className="w-6 h-6 text-px-ink" />
+        <div className="pixel-header-strip px-4 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 bg-px-grinch border-2 border-[#0e071a] flex items-center justify-center shrink-0">
+              <Snowflake className="w-5 h-5 text-px-ink" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-px-gold uppercase leading-tight truncate">
+                Encuentra al Grinch
+              </h1>
+              <p className="text-xs text-px-ice">Aldea Nocturna del Polo Norte</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-px-gold uppercase leading-tight">
-              Encuentra al Grinch
-            </h1>
-            <p className="text-sm text-px-ice mt-0.5">
-              Aldea Nocturna del Polo Norte
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.clayTap();
+              setQuickGuideOpen(true);
+            }}
+            className="pixel-btn shrink-0 px-2 py-1 bg-px-surface text-px-gold text-xs font-bold uppercase flex items-center gap-1"
+            title="¿Cómo se juega? (10 seg)"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">10s</span>
+          </button>
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.stepSwipe();
-                setMode('create');
-              }}
-              className={`pixel-btn py-2.5 text-sm font-bold uppercase ${
-                mode === 'create' ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
-              }`}
-            >
-              Crear sala
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.stepSwipe();
-                setMode('join');
-              }}
-              className={`pixel-btn py-2.5 text-sm font-bold uppercase ${
-                mode === 'join' ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
-              }`}
-            >
-              Unirme a sala
-            </button>
-          </div>
-
+        <div className="p-4 sm:p-5 space-y-3">
           {notice && (
-            <div className="p-3 bg-px-duende/20 border-2 border-px-duende text-sm text-px-snow">
+            <div className="p-2.5 bg-px-duende/20 border-2 border-px-duende text-xs sm:text-sm text-px-snow">
               {notice}
             </div>
           )}
           {error && (
-            <div className="p-3 bg-px-santa/20 border-2 border-px-santa text-sm text-px-snow">
+            <div className="p-2.5 bg-px-santa/20 border-2 border-px-santa text-xs sm:text-sm text-px-snow">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          {/* Direct unified Home flow matching wireframe: Name -> Create OR — o únete con código — -> Code + Enter */}
+          <form onSubmit={hasPresetCode ? handleJoin : handleCreate} className="space-y-3">
             <div>
-              <label className="block text-sm font-bold uppercase text-px-ice mb-1">
-                Tu nombre
+              <label className="block text-xs font-bold uppercase text-px-ice mb-1">
+                Tu nombre (máx. 24 caracteres)
               </label>
               <input
                 type="text"
@@ -206,51 +195,48 @@ export const HomeScreen: React.FC = () => {
               />
             </div>
 
-            {mode === 'join' && (
-              <div>
-                <label className="block text-sm font-bold uppercase text-px-ice mb-1">
-                  Código de sala
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={8}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="Ej. X7K9P"
-                  className="pixel-input w-full px-3 py-2 text-base uppercase tracking-widest font-pixelTitle"
-                />
-              </div>
-            )}
-
             <button
-              type="submit"
-              disabled={busy || !connected}
-              className="pixel-btn w-full py-3 bg-px-grinch text-px-ink font-pixelTitle text-sm sm:text-base font-bold uppercase disabled:opacity-50"
+              type="button"
+              onClick={(e) => void handleCreate(e)}
+              disabled={busy !== null || !connected || !name.trim()}
+              className="pixel-btn w-full py-2.5 bg-px-grinch text-px-ink font-pixelTitle text-sm font-bold uppercase disabled:opacity-50"
             >
               {!connected
                 ? slowWake
                   ? 'Despertando servidor... (hasta 40 s)'
                   : 'Conectando...'
-                : mode === 'create'
-                ? 'Crear sala'
-                : 'Entrar a la sala'}
+                : busy === 'create'
+                ? 'Creando sala...'
+                : 'Crear nueva sala'}
             </button>
-          </form>
 
-          <div className="pt-1 border-t-2 border-px-surface flex justify-center">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.clayTap();
-                setQuickGuideOpen(true);
-              }}
-              className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-gold text-xs font-bold uppercase"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              ¿Cómo se juega? (10 seg)
-            </button>
-          </div>
+            <div className="flex items-center gap-2 text-xs text-px-ice/80 font-bold">
+              <span className="h-[2px] flex-1 bg-px-surface" />
+              <span>— o únete con código —</span>
+              <span className="h-[2px] flex-1 bg-px-surface" />
+            </div>
+
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <input
+                type="text"
+                maxLength={8}
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="CÓDIGO (5 letras)"
+                className="pixel-input w-full px-3 py-2 text-base uppercase tracking-widest font-pixelTitle"
+              />
+              <button
+                type="button"
+                onClick={(e) => void handleJoin(e)}
+                disabled={busy !== null || !connected || !name.trim() || !code.trim()}
+                className={`pixel-btn px-4 py-2 font-pixelTitle text-sm font-bold uppercase disabled:opacity-50 ${
+                  hasPresetCode ? 'bg-px-gold text-px-ink' : 'bg-px-cyan text-px-ink'
+                }`}
+              >
+                {busy === 'join' ? '...' : 'Entrar'}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 
@@ -280,7 +266,7 @@ export const HomeScreen: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-3 sm:p-4 space-y-3">
+            <div className="p-3 sm:p-4 space-y-3 flex-1 min-h-0 overflow-y-auto">
               <QuickSummaryContent />
               <div className="flex items-center justify-end gap-2 pt-1 border-t-2 border-px-surface">
                 <button
@@ -454,9 +440,10 @@ export const LobbyOverlay: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-3 sm:p-4 safe-bottom flex justify-center">
-      <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl max-h-[60dvh] overflow-y-auto">
-        <div className="pixel-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    /* Wireframe 2. Lobby: Desktop right side-panel keeping plaza clear on left; Mobile compact bottom panel */
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 lg:inset-x-auto lg:right-4 lg:top-16 lg:bottom-4 z-20 p-2 sm:p-3 lg:p-0 safe-bottom flex justify-center lg:block">
+      <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl lg:w-[390px] max-h-[54dvh] lg:max-h-full lg:h-full flex flex-col overflow-hidden">
+        <div className="shrink-0 pixel-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="text-sm uppercase font-bold text-px-ice">Sala:</span>
             <span className="font-pixelTitle text-xl text-px-gold tracking-widest">{room.code}</span>
@@ -511,7 +498,7 @@ export const LobbyOverlay: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 space-y-3">
+        <div className="p-3 sm:p-4 space-y-3 flex-1 min-h-0 overflow-y-auto">
           {error && (
             <div className="p-2.5 bg-px-santa/20 border-2 border-px-santa text-xs text-px-snow">
               {error}
@@ -555,7 +542,7 @@ export const LobbyOverlay: React.FC = () => {
             <QuickSummaryContent />
           </div>
 
-          <div className={`${mobileSettingsOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 gap-3`}>
+          <div className={`${mobileSettingsOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3`}>
             <div className="pixel-subpanel p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold uppercase text-px-gold flex items-center gap-1.5">
@@ -586,7 +573,7 @@ export const LobbyOverlay: React.FC = () => {
                 </div>
               </div>
               {isHost && room.settings.secretWordEnabled && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 pt-1">
                   <input
                     type="text"
                     maxLength={40}

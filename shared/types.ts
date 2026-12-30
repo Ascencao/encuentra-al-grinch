@@ -170,7 +170,6 @@ export interface SanitizedRoomState {
   clues: ClueEntry[];
   suspicion: SuspicionVoteSummary;
   morningReport: MorningReport | null;
-  history: MorningReport[];
   winner: WinnerTeam;
   winReason: string | null;
   winCause: WinCause | null;

@@ -139,10 +139,16 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
       const w = canvas.width;
       const h = canvas.height;
       const st = stateRef.current;
-      const isNight = st.phase === 'NIGHT_ACTIONS';
+      // Warm festive night aesthetic in Home/Lobby, Role Reveal, Night Actions & Game Over
+      const isNightAction = st.phase === 'NIGHT_ACTIONS';
+      const isNightScene =
+        st.phase === 'LOBBY' ||
+        st.phase === 'NIGHT_ACTIONS' ||
+        st.phase === 'ROLE_REVEAL' ||
+        st.phase === 'GAME_OVER';
 
-      // Static crisp 2px x 2px circular snowy plaza with 4 endless cross paths, lush multi-size forest & Victorian lamps
-      const geo = getCircularPlazaBackdropCanvas(w, h, isNight);
+      // Static crisp 2px x 2px paved 3/4 snowy plaza with 4 diagonal paths, 3/4 cabins, snow pines & warm lamps
+      const geo = getCircularPlazaBackdropCanvas(w, h, isNightScene);
 
       // Place the active user's avatar ALWAYS in slot 0 (top of the circle, facing 'front')
       const myIdx = st.players.findIndex((p) => p.id === st.myPlayerId);
@@ -160,7 +166,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
       }));
 
       // Spotlight ONLY in NIGHT_ACTIONS: it follows the selected player (then hovered, then me)
-      const focusId = isNight ? st.selectedPlayerId || st.hoveredId || st.myPlayerId : null;
+      const focusId = isNightAction ? st.selectedPlayerId || st.hoveredId || st.myPlayerId : null;
       const focusedSprite = focusId ? positioned.find((p) => p.player.id === focusId) : undefined;
 
       ctx.imageSmoothingEnabled = false;
@@ -174,17 +180,40 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
           const sx = Math.round(ch.x + Math.sin(cycle * Math.PI * 2 + ci) * 2.2);
           ctx.fillStyle =
             cycle > 0.72
-              ? isNight
-                ? 'rgba(116, 146, 200, 0.38)'
+              ? isNightScene
+                ? 'rgba(150, 180, 226, 0.36)'
                 : 'rgba(212, 232, 252, 0.45)'
-              : isNight
-              ? '#7492c8'
+              : isNightScene
+              ? '#96b4e2'
               : '#ecf8ff';
           ctx.fillRect(sx, sy, cycle < 0.5 ? 2 : 1, cycle < 0.5 ? 2 : 1);
         }
       });
 
-      if (isNight && focusedSprite) {
+      // 4A: Subtle warm lantern breath pulse & twinkling 1x1 frost sparkles across night snow
+      if (isNightScene) {
+        const pulse = 0.08 + 0.06 * Math.sin(timeSec * 2.4);
+        const lamps: Array<[number, number]> = [
+          [Math.round(geo.centerX - geo.plazaRx * 0.72), Math.round(geo.centerY - geo.plazaRy * 0.74)],
+          [Math.round(geo.centerX + geo.plazaRx * 0.72), Math.round(geo.centerY - geo.plazaRy * 0.74)],
+          [Math.round(geo.centerX - geo.plazaRx * 0.72), Math.round(geo.centerY + geo.plazaRy * 0.76)],
+          [Math.round(geo.centerX + geo.plazaRx * 0.72), Math.round(geo.centerY + geo.plazaRy * 0.76)]
+        ];
+        lamps.forEach(([lx, ly]) => {
+          fillPixelEllipse(ctx, lx, ly - 45, 9, 8, `rgba(255, 236, 148, ${pulse.toFixed(3)})`);
+        });
+        for (let s = 0; s < 14; s += 1) {
+          const phase = (timeSec * 1.3 + s * 0.73) % 3.2;
+          if (phase < 0.55) {
+            const sx = ((s * 97 + 29) % Math.max(16, w - 16)) + 8;
+            const sy = ((s * 61 + 17) % Math.max(16, h - 16)) + 8;
+            ctx.fillStyle = phase < 0.25 ? '#ffffff' : '#b8d8ff';
+            ctx.fillRect(sx, sy, 1, 1);
+          }
+        }
+      }
+
+      if (isNightAction && focusedSprite) {
         drawSpotlight2D(ctx, focusedSprite.x, focusedSprite.footY, true);
       }
 
@@ -207,7 +236,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
 
       drawOrder.forEach((item) => {
         if (item.kind === 'tree') {
-          drawCentralTreeAndGifts2D(ctx, geo.centerX, geo.treeFootY, treeBlink, isNight);
+          drawCentralTreeAndGifts2D(ctx, geo.centerX, geo.treeFootY, treeBlink, isNightScene);
           return;
         }
 
@@ -215,7 +244,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         const idx = item.idx;
         const isSelected = player.id === st.selectedPlayerId;
         const isHighlighted = player.id === st.highlightedPlayerId;
-        const isSuspected = isNight && player.alive && player.id === st.suspectedPlayerId;
+        const isSuspected = isNightAction && player.alive && player.id === st.suspectedPlayerId;
         const isHovered = player.id === st.hoveredId;
         const isPeeked = player.id === st.peekedId;
         const isMe = player.id === st.myPlayerId;
@@ -232,17 +261,17 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
           hopOffset = Math.round(Math.sin(easeOutCubic(next) * Math.PI) * 7);
         }
 
-        // Crisp elliptical 3/4 twilight shadow on snow (matches plaza ry/rx perspective)
+        // Crisp elliptical 3/4 twilight shadow on plaza/snow (matches plaza ry/rx perspective)
         fillPixelEllipse(
           ctx,
           x,
           footY,
           13,
           4,
-          isNight ? 'rgba(14, 7, 26, 0.56)' : 'rgba(56, 74, 128, 0.46)'
+          isNightScene ? 'rgba(14, 7, 26, 0.56)' : 'rgba(56, 74, 128, 0.46)'
         );
 
-        // Selection / active player / suspicion highlight ellipse on snow
+        // Selection / active player / suspicion highlight ellipse on plaza/snow
         if (isSelected || isHighlighted || isSuspected || isHovered || isMe) {
           const ringColor = isSelected
             ? '#f7c948'
@@ -254,7 +283,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
             ? '#3df2e6'
             : '#6c3fd1';
           fillPixelEllipse(ctx, x, footY, 16, 5.5, ringColor);
-          fillPixelEllipse(ctx, x, footY, 13, 4, isNight ? '#4c669e' : '#d4e8fc');
+          fillPixelEllipse(ctx, x, footY, 13, 4, isNightScene ? '#4a587e' : '#d4e8fc');
         }
 
         const frame: 0 | 1 | 2 = !player.alive
@@ -278,9 +307,9 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         const drawX = Math.round(x - SPRITE_W / 2);
         const drawY = Math.round(footY - SPRITE_H - hopOffset - (isHovered ? 2 : 0));
 
-        // 1.4 Night lighting on sprites: cool blue-night tint preserving outline crispness unless under spotlight
-        const isSpotlightTarget = isNight && focusId === player.id;
-        if (isNight && !isSpotlightTarget) {
+        // 1.4 Night lighting on sprites: cool blue-night tint during NIGHT_ACTIONS unless under spotlight
+        const isSpotlightTarget = isNightAction && focusId === player.id;
+        if (isNightAction && !isSpotlightTarget) {
           tintCtx.globalCompositeOperation = 'source-over';
           tintCtx.clearRect(0, 0, SPRITE_W, SPRITE_H);
           tintCtx.drawImage(sprite, 0, 0);
@@ -302,12 +331,25 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         ) {
           const bobOffset = frame === 1 ? -1 : 0;
           const eyeTopY = drawY + 16 + bobOffset;
-          ctx.fillStyle = isNight && !isSpotlightTarget ? '#6e7ca2' : player.avatar.skinTone;
+          ctx.fillStyle = isNightAction && !isSpotlightTarget ? '#6e7ca2' : player.avatar.skinTone;
           ctx.fillRect(drawX + 16, eyeTopY, 3, 5);
           ctx.fillRect(drawX + 25, eyeTopY, 3, 5);
           ctx.fillStyle = '#140920';
           ctx.fillRect(drawX + 16, eyeTopY + 3, 3, 1);
           ctx.fillRect(drawX + 25, eyeTopY + 3, 3, 1);
+        }
+
+        // 4A: Subtle asynchronous winter breath puff on alive villagers (1x1 / 2x2 pixel mist)
+        if (player.alive && effectiveFacing !== 'back') {
+          const breathCycle = (timeSec + idx * 1.91) % 5.4;
+          if (breathCycle < 0.85) {
+            const p = breathCycle / 0.85;
+            const dir = effectiveFacing === 'left' ? -1 : 1;
+            const bx = Math.round(drawX + (effectiveFacing === 'front' ? 23 : effectiveFacing === 'right' ? 31 : 13) + dir * p * 5);
+            const by = Math.round(drawY + 23 - p * 4);
+            ctx.fillStyle = p < 0.5 ? 'rgba(230, 246, 255, 0.55)' : 'rgba(184, 216, 255, 0.28)';
+            ctx.fillRect(bx, by, p < 0.45 ? 2 : 1, 1);
+          }
         }
         hitboxes.push({ id: player.id, x: drawX, y: drawY, w: SPRITE_W, h: SPRITE_H });
 
@@ -336,8 +378,8 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
 
       st.hitboxes = hitboxes;
 
-      // Gentle flying winter birds gliding across the daytime plaza
-      if (!isNight) {
+      // Gentle flying winter birds gliding across the plaza (active in Lobby & Day; resting during NIGHT_ACTIONS)
+      if (!isNightAction) {
         birds.forEach((b, bi) => {
           b.x += b.vx * dt;
           if (b.vx > 0 && b.x > w + 24) b.x = -24;
@@ -511,7 +553,8 @@ export const RoleSpotlight2D: React.FC<{
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(1, rect.width || 320);
       const cssH = Math.max(1, rect.height || 192);
-      const uniformPs = Math.max(0.5, Math.min(PIXEL_SIZE, cssW / 160, cssH / 96));
+      // 4B: Strict integer scale inside RoleSpotlight2D
+      const uniformPs = cssW >= 320 && cssH >= 170 ? PIXEL_SIZE : 1;
       const lw = Math.max(1, Math.round(cssW / uniformPs));
       const lh = Math.max(1, Math.round(cssH / uniformPs));
       if (canvas.width !== lw || canvas.height !== lh) {
@@ -541,12 +584,11 @@ export const RoleSpotlight2D: React.FC<{
       ctx.imageSmoothingEnabled = false;
       drawSnowySpotlightBackdrop2D(ctx, w, h);
 
-      // Accent pixel pedestal tile under character
+      // 4B: Elliptical pixel pedestal + role-themed floating sparkles
       const footY = Math.min(h - 8, horizonY + 28);
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(centerX - 24, footY - 4, 48, 8);
-      ctx.fillStyle = '#190e3d';
-      ctx.fillRect(centerX - 22, footY - 2, 44, 4);
+      fillPixelEllipse(ctx, centerX, footY, 24, 7, accentHex);
+      fillPixelEllipse(ctx, centerX, footY, 20, 5, '#16203c');
+      fillPixelEllipse(ctx, centerX, footY, 13, 3.5, 'rgba(14, 7, 26, 0.55)');
 
       // Eased jump/gesture bounce
       const hop = Math.round(Math.sin(easeOutCubic(pulseRef.current) * Math.PI) * 8);
@@ -561,6 +603,16 @@ export const RoleSpotlight2D: React.FC<{
       });
 
       ctx.drawImage(sprite, Math.round(centerX - SPRITE_W / 2), Math.round(footY - SPRITE_H - hop));
+
+      // Floating role-accent pixel sparkles around the revealed character
+      for (let i = 0; i < 8; i += 1) {
+        const spT = (timeSec * 0.7 + i * 0.37) % 1;
+        const ang = i * 0.9 + timeSec * 1.1;
+        const pxX = Math.round(centerX + Math.cos(ang) * (20 + (i % 3) * 6));
+        const pxY = Math.round(footY - 10 - spT * 48);
+        ctx.fillStyle = i % 2 === 0 ? accentHex : '#ffffff';
+        ctx.fillRect(pxX, pxY, spT < 0.6 ? 2 : 1, spT < 0.6 ? 2 : 1);
+      }
 
       // Crisp 2x2px snow
       snow.forEach((f) => {

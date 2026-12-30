@@ -68,7 +68,7 @@ export interface InternalRoom {
   grinchGuessedWordRound: number | null;
   grinchConsecutiveInactiveNights: number;
   morningReport: MorningReport | null;
-  history: MorningReport[];
+  capturedElfoIds: string[];
   winner: WinnerTeam;
   winReason: string | null;
   winCause: WinCause | null;
@@ -250,7 +250,7 @@ export function createInternalRoom(
     grinchGuessedWordRound: null,
     grinchConsecutiveInactiveNights: 0,
     morningReport: null,
-    history: [],
+    capturedElfoIds: [],
     winner: null,
     winReason: null,
     winCause: null,
@@ -495,7 +495,7 @@ export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; 
   room.suspectedPlayerName = null;
   room.suspectedVoteCount = 0;
   room.suspicionWasTie = false;
-  room.history = [];
+  room.capturedElfoIds = [];
   room.morningReport = null;
   room.winner = null;
   room.winReason = null;
@@ -523,7 +523,7 @@ export function resetToLobby(room: InternalRoom): void {
   room.suspectedVoteCount = 0;
   room.suspicionWasTie = false;
   room.morningReport = null;
-  room.history = [];
+  room.capturedElfoIds = [];
   room.winner = null;
   room.winReason = null;
   room.winCause = null;
@@ -1115,7 +1115,7 @@ export function resolveNight(room: InternalRoom, now = Date.now()): MorningRepor
   };
 
   room.morningReport = report;
-  room.history.push(report);
+  if (report.capturedElfoId) room.capturedElfoIds.push(report.capturedElfoId);
 
   if (room.winner) {
     enterPhase(room, 'GAME_OVER', now);

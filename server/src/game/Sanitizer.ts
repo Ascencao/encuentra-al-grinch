@@ -9,9 +9,7 @@ import {
 export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): SanitizedRoomState {
   const viewer = room.players.find((p) => p.id === viewerId);
   const revealAllRoles = room.phase === 'GAME_OVER';
-  const capturedElfoIds = new Set(
-    room.history.map((h) => h.capturedElfoId).filter((id): id is string => Boolean(id))
-  );
+  const capturedElfoIds = new Set(room.capturedElfoIds);
 
   const players: PublicPlayer[] = room.players.map((p: InternalPlayer) => {
     const base: PublicPlayer = {
@@ -104,7 +102,6 @@ export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): Sa
       wasTie: room.suspicionWasTie
     },
     morningReport: room.morningReport,
-    history: room.history,
     winner: room.winner,
     winReason: room.winReason,
     winCause: room.winCause,
