@@ -1,0 +1,125 @@
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  private playTone(
+    freqStart: number,
+    freqEnd: number,
+    duration: number,
+    type: OscillatorType = 'square',
+    volume = 0.08,
+    delay = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.015, duration * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  /** Crisp 16-bit blip when clicking or selecting a sprite/button */
+  clayTap(): void {
+    this.playTone(440, 587.33, 0.06, 'square', 0.055);
+  }
+
+  /** Warm retro slide when stepping through rules or storytelling */
+  stepSwipe(): void {
+    this.playTone(392, 523.25, 0.08, 'triangle', 0.08);
+    this.playTone(523.25, 659.25, 0.08, 'square', 0.045, 0.045);
+  }
+
+  /** Festive 16-bit chime on confirming action or clue */
+  confirmBell(): void {
+    this.playTone(659.25, 659.25, 0.11, 'square', 0.05);
+    this.playTone(987.77, 987.77, 0.18, 'triangle', 0.085, 0.06);
+  }
+
+  /** Low mysterious synth swell when night falls */
+  nightFall(): void {
+    this.playTone(261.63, 196, 0.22, 'triangle', 0.09);
+    this.playTone(196, 130.81, 0.34, 'triangle', 0.085, 0.12);
+  }
+
+  /** Bright cozy arpeggio on dawn narration */
+  dawnChime(): void {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.playTone(n, n, 0.16, 'triangle', 0.08, idx * 0.06);
+    });
+  }
+
+  /** Sparkling shield arpeggio when Duende saves a target */
+  duendeSave(): void {
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((n, idx) => {
+      this.playTone(n, n, 0.15, 'square', 0.045, idx * 0.05);
+    });
+  }
+
+  /** Retro drop sound on elimination */
+  eliminatedThud(): void {
+    this.playTone(240, 110, 0.18, 'square', 0.06);
+    this.playTone(140, 62, 0.28, 'triangle', 0.1, 0.08);
+  }
+
+  /** Crisp clock tick for final 10 seconds */
+  timerTick(): void {
+    this.playTone(880, 740, 0.045, 'square', 0.04);
+  }
+
+  /** Playful pop for spectator emoji */
+  emojiPop(): void {
+    this.playTone(420, 780, 0.09, 'triangle', 0.085);
+  }
+
+  /** Victory fanfare */
+  victoryFanfare(isGrinch: boolean): void {
+    if (isGrinch) {
+      const notes = [330, 311, 293, 247, 220];
+      notes.forEach((n, i) => this.playTone(n, n, 0.2, 'square', 0.055, i * 0.11));
+    } else {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      notes.forEach((n, i) => this.playTone(n, n, 0.22, 'triangle', 0.09, i * 0.095));
+    }
+  }
+}
+
+export const soundEngine = new SoundEngine();

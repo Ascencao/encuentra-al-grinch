@@ -1,0 +1,463 @@
+import { create } from 'zustand';
+import { io, Socket } from 'socket.io-client';
+import {
+  CreateRoomPayload,
+  GamePhase,
+  JoinRoomPayload,
+  RoomSessionReceipt,
+  RoomSettings,
+  SanitizedRoomState
+} from '../../../shared/types';
+import { soundEngine } from '../audio/SoundEngine';
+
+const SESSION_KEY = 'encuentra_al_grinch_session';
+
+function saveSession(receipt: RoomSessionReceipt): void {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(receipt));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadSession(): RoomSessionReceipt | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as RoomSessionReceipt;
+  } catch {
+    return null;
+  }
+}
+
+function clearSession(): void {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+interface GameStore {
+  socket: Socket | null;
+  connected: boolean;
+  clockOffsetMs: number;
+  room: SanitizedRoomState | null;
+  error: string | null;
+  chatError: string | null;
+  grinchGuessFeedback: string | null;
+  notice: string | null;
+  muted: boolean;
+  rulesOpen: boolean;
+  chatOpen: boolean;
+  hasUnreadChat: boolean;
+  selectedPlayerId: string | null;
+
+  initSocket: () => void;
+  setError: (err: string | null) => void;
+  setChatError: (err: string | null) => void;
+  setGrinchGuessFeedback: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+  toggleMuted: () => void;
+  setRulesOpen: (open: boolean) => void;
+  setChatOpen: (open: boolean) => void;
+  setSelectedPlayerId: (id: string | null) => void;
+
+  createRoom: (payload: CreateRoomPayload) => Promise<boolean>;
+  joinRoom: (payload: JoinRoomPayload) => Promise<boolean>;
+  updateSettings: (patch: Partial<RoomSettings>) => Promise<void>;
+  startGame: () => Promise<void>;
+  restartGame: () => Promise<void>;
+  closeRoom: () => Promise<void>;
+  leaveLocal: () => void;
+  markReady: () => void;
+  submitClue: (text: string) => Promise<boolean>;
+  guessSecretWord: (guess: string) => Promise<{ ok: boolean; won?: boolean; error?: string }>;
+  submitNightAction: (targetId: string | null) => Promise<boolean>;
+  sendSpectatorEmoji: (emoji: string) => Promise<boolean>;
+  sendChat: (text: string) => Promise<boolean>;
+}
+
+let lastPhaseSeen: GamePhase | null = null;
+let lastEmojiCount = 0;
+let lastSeenChatId: string | null = null;
+
+export const useGameStore = create<GameStore>((set, get) => ({
+  socket: null,
+  connected: false,
+  clockOffsetMs: 0,
+  room: null,
+  error: null,
+  chatError: null,
+  grinchGuessFeedback: null,
+  notice: null,
+  muted: false,
+  rulesOpen: false,
+  chatOpen: false,
+  hasUnreadChat: false,
+  selectedPlayerId: null,
+
+  initSocket: () => {
+    if (get().socket) return;
+    const socket = io({
+      transports: ['websocket', 'polling']
+    });
+
+    socket.on('connect', () => {
+      set({ connected: true });
+      const saved = loadSession();
+      const urlSala = new URLSearchParams(window.location.search).get('sala')?.trim().toUpperCase();
+      if (saved && (get().room?.code === saved.code || !urlSala || saved.code === urlSala)) {
+        socket.emit('room:reconnect', saved, (res: { ok: boolean; error?: string }) => {
+          if (!res?.ok) {
+            clearSession();
+            if (get().room) {
+              set({
+                room: null,
+                selectedPlayerId: null,
+                chatOpen: false,
+                notice: 'La sesión expiró o el servidor se reinició. Crea o únete a una sala.'
+              });
+            }
+          }
+        });
+      }
+    });
+
+    socket.on('disconnect', () => {
+      set({ connected: false });
+    });
+
+    socket.on('room:state', (nextState: SanitizedRoomState) => {
+      // Trigger phase-change audio cues & auto-open chat during DAY_DEBATE
+      let nextChatOpen = get().chatOpen;
+      let nextUnread = get().hasUnreadChat;
+
+      if (lastPhaseSeen !== nextState.phase) {
+        // Always close chat when leaving DAY_DEBATE or entering NIGHT_ACTIONS
+        if (lastPhaseSeen === 'DAY_DEBATE' || nextState.phase === 'NIGHT_ACTIONS') {
+          nextChatOpen = false;
+        }
+        if (nextState.phase === 'NIGHT_ACTIONS') {
+          soundEngine.nightFall();
+          set({ selectedPlayerId: null });
+        } else if (nextState.phase === 'DAY_DEBATE') {
+          nextChatOpen = true;
+          nextUnread = false;
+        } else if (nextState.phase === 'MORNING_NARRATION') {
+          if (nextState.morningReport?.wasSavedByDuende) {
+            soundEngine.duendeSave();
+          } else if (nextState.morningReport?.eliminatedPlayerId) {
+            soundEngine.eliminatedThud();
+          } else {
+            soundEngine.dawnChime();
+          }
+        } else if (nextState.phase === 'GAME_OVER') {
+          soundEngine.victoryFanfare(nextState.winner === 'GRINCH');
+        } else if (nextState.phase === 'ROLE_REVEAL') {
+          soundEngine.dawnChime();
+          nextUnread = false;
+          nextChatOpen = false;
+        } else if (nextState.phase === 'LOBBY') {
+          nextUnread = false;
+        }
+        lastPhaseSeen = nextState.phase;
+      }
+
+      // Detect unread chat messages when chat is collapsed
+      const latestMsg = nextState.chat[nextState.chat.length - 1] || null;
+      if (!latestMsg) {
+        lastSeenChatId = '';
+      } else if (latestMsg.id !== lastSeenChatId) {
+        if (
+          lastSeenChatId !== null &&
+          !nextChatOpen &&
+          !latestMsg.isSystem &&
+          latestMsg.playerId !== nextState.me.playerId
+        ) {
+          nextUnread = true;
+        }
+        lastSeenChatId = latestMsg.id;
+      }
+
+      if (nextState.spectatorEmojis.length > lastEmojiCount) {
+        soundEngine.emojiPop();
+      }
+      lastEmojiCount = nextState.spectatorEmojis.length;
+
+      const prevRound = get().room?.round ?? 0;
+      const clockOffsetMs =
+        typeof nextState.serverNow === 'number' ? nextState.serverNow - Date.now() : get().clockOffsetMs;
+
+      set({
+        room: nextState,
+        clockOffsetMs,
+        chatOpen: nextChatOpen,
+        hasUnreadChat: nextUnread,
+        grinchGuessFeedback: nextState.round !== prevRound ? null : get().grinchGuessFeedback
+      });
+    });
+
+    socket.on('room:closed', (payload: { reason: string }) => {
+      clearSession();
+      lastPhaseSeen = null;
+      lastSeenChatId = null;
+      soundEngine.clayTap();
+      set({
+        room: null,
+        selectedPlayerId: null,
+        chatOpen: false,
+        hasUnreadChat: false,
+        chatError: null,
+        notice: payload?.reason || 'La sala fue cerrada y sus datos fueron eliminados.'
+      });
+    });
+
+    set({ socket });
+  },
+
+  setError: (error) => set({ error }),
+  setChatError: (chatError) => set({ chatError }),
+  setGrinchGuessFeedback: (grinchGuessFeedback) => set({ grinchGuessFeedback }),
+  setNotice: (notice) => set({ notice }),
+
+  toggleMuted: () => {
+    const next = !get().muted;
+    soundEngine.setMuted(next);
+    if (!next) soundEngine.clayTap();
+    set({ muted: next });
+  },
+
+  setRulesOpen: (rulesOpen) => {
+    soundEngine.stepSwipe();
+    set({ rulesOpen });
+  },
+
+  setChatOpen: (chatOpen) => {
+    soundEngine.clayTap();
+    set((prev) => ({
+      chatOpen,
+      hasUnreadChat: chatOpen ? false : prev.hasUnreadChat,
+      chatError: chatOpen ? prev.chatError : null
+    }));
+  },
+
+  setSelectedPlayerId: (selectedPlayerId) => set({ selectedPlayerId }),
+
+  createRoom: (payload) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve(false);
+      set({ error: null, notice: null });
+      socket.emit(
+        'room:create',
+        payload,
+        (res: { ok: boolean; session?: RoomSessionReceipt; error?: string }) => {
+          if (res?.ok && res.session) {
+            saveSession(res.session);
+            soundEngine.confirmBell();
+            resolve(true);
+          } else {
+            set({ error: res?.error || 'No se pudo crear la sala.' });
+            resolve(false);
+          }
+        }
+      );
+    }),
+
+  joinRoom: (payload) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve(false);
+      set({ error: null, notice: null });
+      socket.emit(
+        'room:join',
+        payload,
+        (res: { ok: boolean; session?: RoomSessionReceipt; error?: string }) => {
+          if (res?.ok && res.session) {
+            saveSession(res.session);
+            soundEngine.confirmBell();
+            resolve(true);
+          } else {
+            set({ error: res?.error || 'No se pudo unir a la sala.' });
+            resolve(false);
+          }
+        }
+      );
+    }),
+
+  updateSettings: (patch) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+      socket.emit('room:updateSettings', patch, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) set({ error: res.error });
+        resolve();
+      });
+    }),
+
+  startGame: () =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+      set({ error: null });
+      socket.emit('game:start', (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) set({ error: res.error });
+        resolve();
+      });
+    }),
+
+  restartGame: () =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+      soundEngine.confirmBell();
+      socket.emit('game:restart', (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) set({ error: res.error });
+        resolve();
+      });
+    }),
+
+  closeRoom: () =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+      socket.emit('room:close', () => {
+        clearSession();
+        set({ room: null, selectedPlayerId: null });
+        resolve();
+      });
+    }),
+
+  leaveLocal: () => {
+    clearSession();
+    lastPhaseSeen = null;
+    get().socket?.disconnect();
+    set({ socket: null, room: null, connected: false, selectedPlayerId: null });
+    get().initSocket();
+  },
+
+  markReady: () => {
+    soundEngine.confirmBell();
+    get().socket?.emit('phase:ready');
+  },
+
+  submitClue: (text) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        set({ error: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
+        return resolve(false);
+      }
+      socket.emit('day:submitClue', text, (res: { ok: boolean; error?: string }) => {
+        if (res?.ok) {
+          soundEngine.confirmBell();
+          set({ error: null });
+          resolve(true);
+        } else {
+          set({ error: res?.error || 'Error al enviar pista.' });
+          resolve(false);
+        }
+      });
+    }),
+
+  guessSecretWord: (guess) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        const error = 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.';
+        set({ grinchGuessFeedback: error });
+        return resolve({ ok: false, error });
+      }
+      if (!guess.trim()) {
+        const error = 'Escribe la palabra que deseas adivinar.';
+        set({ grinchGuessFeedback: error });
+        return resolve({ ok: false, error });
+      }
+      set({ grinchGuessFeedback: null });
+      socket.emit(
+        'grinch:guessWord',
+        guess,
+        (res: { ok: boolean; won?: boolean; error?: string }) => {
+          if (res?.ok) {
+            if (res.won) {
+              set({ grinchGuessFeedback: null });
+            } else {
+              soundEngine.clayTap();
+              set({
+                grinchGuessFeedback:
+                  'No es esa palabra. Podrás volver a intentarlo en la siguiente ronda.'
+              });
+            }
+            resolve(res);
+          } else {
+            const error = res?.error || 'No se pudo comprobar la palabra.';
+            set({ grinchGuessFeedback: error });
+            resolve({ ok: false, error });
+          }
+        }
+      );
+    }),
+
+  submitNightAction: (targetId) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        set({ error: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
+        return resolve(false);
+      }
+      socket.emit('night:action', targetId, (res: { ok: boolean; error?: string }) => {
+        if (res?.ok) {
+          soundEngine.confirmBell();
+          set({ error: null });
+          resolve(true);
+        } else {
+          set({ error: res?.error || 'Acción no válida.' });
+          resolve(false);
+        }
+      });
+    }),
+
+  sendSpectatorEmoji: (emoji) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        set({ error: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
+        return resolve(false);
+      }
+      socket.emit('spectator:emoji', emoji, (res: { ok: boolean; error?: string }) => {
+        if (res?.ok) {
+          soundEngine.emojiPop();
+          set({ error: null });
+          resolve(true);
+        } else {
+          set({ error: res?.error || 'No puedes enviar más emojis en esta ronda.' });
+          resolve(false);
+        }
+      });
+    }),
+
+  sendChat: (text) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        set({ chatError: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
+        return resolve(false);
+      }
+      if (!text.trim()) {
+        set({ chatError: 'Escribe un mensaje antes de enviar.' });
+        return resolve(false);
+      }
+      set({ chatError: null });
+      socket.emit('chat:send', text, (res: { ok: boolean; error?: string }) => {
+        if (res?.ok) {
+          soundEngine.clayTap();
+          set({ chatError: null });
+          resolve(true);
+        } else {
+          set({ chatError: res?.error || 'No se pudo enviar el mensaje.' });
+          resolve(false);
+        }
+      });
+    })
+}));

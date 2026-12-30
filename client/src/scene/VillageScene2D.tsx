@@ -1,0 +1,518 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AvatarTraits, GamePhase, PublicPlayer, Role } from '../../../shared/types';
+import {
+  getCharacterSprite2D,
+  PIXEL_SIZE,
+  SPRITE_H,
+  SPRITE_W,
+  SpriteFacing
+} from './pixelArt2D';
+import {
+  computeCenteredPlazaSlots,
+  drawCentralTreeAndGifts2D,
+  drawFlyingBird2D,
+  drawSnowySpotlightBackdrop2D,
+  drawSpotlight2D,
+  getCircularPlazaBackdropCanvas
+} from './circularPlaza2D';
+import { soundEngine } from '../audio/SoundEngine';
+
+interface VillageScene2DProps {
+  players: PublicPlayer[];
+  myPlayerId: string;
+  phase: GamePhase;
+  selectedPlayerId: string | null;
+  highlightedPlayerId?: string | null;
+  onSelectPlayer: (playerId: string) => void;
+}
+
+interface PositionedSprite {
+  player: PublicPlayer;
+  x: number; // logical center X
+  footY: number; // logical feet Y
+  facing: SpriteFacing;
+}
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+}
+
+interface NameplateOverlay {
+  id: string;
+  label: string;
+  leftPx: number;
+  topPx: number;
+  zIndex: number;
+  alive: boolean;
+  isMe: boolean;
+  isSelected: boolean;
+}
+
+export const VillageScene2D: React.FC<VillageScene2DProps> = ({
+  players,
+  myPlayerId,
+  phase,
+  selectedPlayerId,
+  highlightedPlayerId = null,
+  onSelectPlayer
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [nameplates, setNameplates] = useState<NameplateOverlay[]>([]);
+  const lastPlateKeyRef = useRef('');
+  const stateRef = useRef({
+    players,
+    myPlayerId,
+    phase,
+    selectedPlayerId,
+    highlightedPlayerId,
+    hoveredId: null as string | null,
+    peekedId: null as string | null,
+    hopByPlayer: new Map<string, number>(),
+    hitboxes: [] as Array<{ id: string; x: number; y: number; w: number; h: number }>
+  });
+
+  stateRef.current.players = players;
+  stateRef.current.myPlayerId = myPlayerId;
+  stateRef.current.phase = phase;
+  stateRef.current.selectedPlayerId = selectedPlayerId;
+  stateRef.current.highlightedPlayerId = highlightedPlayerId;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Snowflakes in logical 2px coordinates
+    const snow = Array.from({ length: 95 }, () => ({
+      x: Math.random() * 800,
+      y: Math.random() * 500,
+      speed: 10 + Math.random() * 14,
+      drift: Math.random() * Math.PI * 2
+    }));
+
+    // 4 gentle winter birds gliding across the snowy plaza during daytime
+    const birds = [
+      { x: 40, y: 68, vx: 22, baseY: 68, amp: 8, phase: 0.4, species: 0 as 0 | 1 | 2 },
+      { x: 320, y: 112, vx: -18, baseY: 112, amp: 10, phase: 2.1, species: 1 as 0 | 1 | 2 },
+      { x: 180, y: 46, vx: 15, baseY: 46, amp: 6, phase: 3.9, species: 2 as 0 | 1 | 2 },
+      { x: 460, y: 156, vx: -20, baseY: 156, amp: 7, phase: 5.2, species: 0 as 0 | 1 | 2 }
+    ];
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(1, rect.width || window.innerWidth);
+      const cssH = Math.max(1, rect.height || window.innerHeight);
+      // Use a single uniform pixel scale across X and Y so characters and props NEVER stretch or squish!
+      const basePixelSize = cssW < 640 ? Math.max(1, Math.min(1.45, cssW / 380)) : PIXEL_SIZE;
+      const uniformPixelSize = Math.max(0.5, Math.min(basePixelSize, cssW / 320, cssH / 220));
+      const logicalW = Math.max(1, Math.round(cssW / uniformPixelSize));
+      const logicalH = Math.max(1, Math.round(cssH / uniformPixelSize));
+      if (canvas.width !== logicalW || canvas.height !== logicalH) {
+        canvas.width = logicalW;
+        canvas.height = logicalH;
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
+
+    const render = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const timeSec = now / 1000;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const st = stateRef.current;
+      const isNight = st.phase === 'NIGHT_ACTIONS';
+
+      // Static crisp 2px x 2px circular snowy plaza with 4 endless cross paths, lush multi-size forest & Victorian lamps
+      const geo = getCircularPlazaBackdropCanvas(w, h, isNight);
+
+      // Place the active user's avatar ALWAYS in slot 0 (top of the circle, facing 'front')
+      const myIdx = st.players.findIndex((p) => p.id === st.myPlayerId);
+      const orderedPlayers =
+        myIdx > 0
+          ? [st.players[myIdx], ...st.players.slice(0, myIdx), ...st.players.slice(myIdx + 1)]
+          : st.players;
+
+      const slots = computeCenteredPlazaSlots(geo, orderedPlayers.length);
+      const positioned: PositionedSprite[] = orderedPlayers.map((player, idx) => ({
+        player,
+        x: slots[idx]?.x ?? geo.centerX,
+        footY: slots[idx]?.footY ?? geo.centerY,
+        facing: slots[idx]?.facing ?? 'front'
+      }));
+
+      // Spotlight ONLY in NIGHT_ACTIONS: it follows the selected player (then hovered, then me)
+      const focusId = isNight ? st.selectedPlayerId || st.hoveredId || st.myPlayerId : null;
+      const focusedSprite = focusId ? positioned.find((p) => p.player.id === focusId) : undefined;
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(geo.canvas, 0, 0);
+      if (isNight && focusedSprite) {
+        drawSpotlight2D(ctx, focusedSprite.x, focusedSprite.footY, true);
+      }
+
+      // Depth-sort characters AND the large central Christmas tree strictly back-to-front by footY
+      const hitboxes: Array<{ id: string; x: number; y: number; w: number; h: number }> = [];
+      const nextPlates: NameplateOverlay[] = [];
+      const scaleX = canvas.clientWidth / Math.max(1, w);
+      const scaleY = canvas.clientHeight / Math.max(1, h);
+      const treeBlink: 0 | 1 = Math.floor(timeSec * 1.6) % 2 === 0 ? 0 : 1;
+
+      type DrawItem =
+        | { kind: 'tree'; footY: number }
+        | { kind: 'player'; pos: PositionedSprite; idx: number; footY: number };
+
+      const drawOrder: DrawItem[] = [
+        { kind: 'tree' as const, footY: geo.treeFootY },
+        ...positioned.map((pos, idx) => ({ kind: 'player' as const, pos, idx, footY: pos.footY }))
+      ];
+      drawOrder.sort((a, b) => a.footY - b.footY);
+
+      drawOrder.forEach((item) => {
+        if (item.kind === 'tree') {
+          drawCentralTreeAndGifts2D(ctx, geo.centerX, geo.treeFootY, treeBlink, isNight);
+          return;
+        }
+
+        const { player, x, footY, facing } = item.pos;
+        const idx = item.idx;
+        const isSelected = player.id === st.selectedPlayerId;
+        const isHighlighted = player.id === st.highlightedPlayerId;
+        const isHovered = player.id === st.hoveredId;
+        const isPeeked = player.id === st.peekedId;
+        const isMe = player.id === st.myPlayerId;
+
+        // Active user always faces 'front'; any lateral or back-facing player turns around to 'front' on hover or click!
+        const effectiveFacing: SpriteFacing =
+          isMe || isHovered || isSelected || isPeeked ? 'front' : facing;
+
+        const hopProgress = st.hopByPlayer.get(player.id) || 0;
+        let hopOffset = 0;
+        if (hopProgress > 0) {
+          const next = Math.max(0, hopProgress - dt * 2.2);
+          st.hopByPlayer.set(player.id, next);
+          hopOffset = Math.round(Math.sin(easeOutCubic(next) * Math.PI) * 7);
+        }
+
+        // Crisp twilight shadow on snow
+        ctx.fillStyle = isNight ? 'rgba(20, 26, 56, 0.58)' : 'rgba(68, 86, 144, 0.52)';
+        ctx.fillRect(x - 12, footY - 2, 24, 4);
+
+        // Selection / active player highlight tile on snow
+        if (isSelected || isHighlighted || isHovered || isMe) {
+          const ringColor = isSelected
+            ? '#f7c948'
+            : isHighlighted
+            ? '#4cd964'
+            : isMe
+            ? '#3df2e6'
+            : '#6c3fd1';
+          ctx.fillStyle = ringColor;
+          ctx.fillRect(x - 15, footY - 3, 30, 6);
+          ctx.fillStyle = isNight ? '#7c98ca' : '#d4e8fc';
+          ctx.fillRect(x - 13, footY - 2, 26, 4);
+        }
+
+        const frame: 0 | 1 | 2 = !player.alive
+          ? 0
+          : hopProgress > 0.1 || isSelected
+          ? 2
+          : Math.floor(timeSec * 2 + idx * 0.7) % 2 === 0
+          ? 0
+          : 1;
+
+        const roleOverlay: Role | null =
+          st.phase === 'GAME_OVER' ? player.revealedRole || null : null;
+
+        const sprite = getCharacterSprite2D(player.avatar, {
+          alive: player.alive,
+          roleOverlay,
+          frame,
+          facing: effectiveFacing
+        });
+
+        const drawX = Math.round(x - SPRITE_W / 2);
+        const drawY = Math.round(footY - SPRITE_H - hopOffset - (isHovered ? 2 : 0));
+
+        ctx.drawImage(sprite, drawX, drawY);
+        hitboxes.push({ id: player.id, x: drawX, y: drawY, w: SPRITE_W, h: SPRITE_H });
+
+        if (player.name) {
+          const label = `${player.name}${isMe ? ' [Tú]' : ''}${!player.alive ? ' ✕' : ''}`;
+          nextPlates.push({
+            id: player.id,
+            label,
+            leftPx: Math.round(x * scaleX),
+            topPx: Math.max(54, Math.round((drawY - 3) * scaleY)),
+            zIndex: isHovered || isSelected ? 999 : Math.max(1, Math.round(footY)),
+            alive: player.alive,
+            isMe,
+            isSelected
+          });
+        }
+      });
+
+      const plateKey = nextPlates
+        .map((p) => `${p.id}:${p.label}:${p.leftPx}:${p.topPx}:${p.zIndex}:${p.alive}:${p.isSelected}`)
+        .join('|');
+      if (plateKey !== lastPlateKeyRef.current) {
+        lastPlateKeyRef.current = plateKey;
+        setNameplates(nextPlates);
+      }
+
+      st.hitboxes = hitboxes;
+
+      // Gentle flying winter birds gliding across the daytime plaza
+      if (!isNight) {
+        birds.forEach((b, bi) => {
+          b.x += b.vx * dt;
+          if (b.vx > 0 && b.x > w + 24) b.x = -24;
+          if (b.vx < 0 && b.x < -24) b.x = w + 24;
+          const by = Math.min(h - 46, Math.max(22, b.baseY + Math.sin(timeSec * 1.9 + b.phase) * b.amp));
+          const wingUp = Math.floor(timeSec * 6.5 + bi * 1.3) % 2 === 0;
+          drawFlyingBird2D(ctx, b.x, by, b.species, wingUp, b.vx >= 0);
+        });
+      }
+
+      // Crisp 1x1 logical (2px x 2px screen) falling snow
+      snow.forEach((f) => {
+        f.y += f.speed * dt;
+        f.x += Math.sin(timeSec * 1.4 + f.drift) * 6 * dt;
+        if (f.y > h) {
+          f.y = -2;
+          f.x = Math.random() * w;
+        }
+        if (f.x < 0) f.x = w;
+        if (f.x > w) f.x = 0;
+        ctx.fillStyle = f.speed > 18 ? '#e6f6ff' : '#8db2e6';
+        ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
+      });
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      ro?.disconnect();
+    };
+  }, []);
+
+  const findHit = (clientX: number, clientY: number): string | null => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const lx = ((clientX - rect.left) / rect.width) * canvas.width;
+    const ly = ((clientY - rect.top) / rect.height) * canvas.height;
+    const list = stateRef.current.hitboxes;
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const b = list[i];
+      if (lx >= b.x && lx <= b.x + b.w && ly >= b.y && ly <= b.y + b.h) {
+        return b.id;
+      }
+    }
+    return null;
+  };
+
+  return (
+    <div className="w-full h-full relative">
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full block"
+        style={{ imageRendering: 'pixelated' }}
+        onMouseMove={(e) => {
+          const hit = findHit(e.clientX, e.clientY);
+          stateRef.current.hoveredId = hit;
+          if (canvasRef.current) {
+            canvasRef.current.style.cursor = hit ? 'pointer' : 'default';
+          }
+        }}
+        onMouseLeave={() => {
+          stateRef.current.hoveredId = null;
+        }}
+        onClick={(e) => {
+          const hit = findHit(e.clientX, e.clientY);
+          if (!hit) {
+            stateRef.current.peekedId = null;
+            return;
+          }
+          soundEngine.clayTap();
+          stateRef.current.hopByPlayer.set(hit, 1);
+          stateRef.current.peekedId = hit;
+          onSelectPlayer(hit);
+        }}
+      />
+      {/* Crisp high-legibility DOM nameplates rendered at native 1x resolution */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {nameplates.map((plate) => (
+          <div
+            key={plate.id}
+            style={{
+              left: `${plate.leftPx}px`,
+              top: `${plate.topPx}px`,
+              zIndex: plate.zIndex,
+              transform: 'translate(-50%, -100%)',
+              backgroundColor: !plate.alive
+                ? '#190e3d'
+                : plate.isSelected
+                ? '#f7c948'
+                : plate.isMe
+                ? '#3df2e6'
+                : '#190e3d',
+              color: !plate.alive
+                ? '#8db2e6'
+                : plate.isSelected || plate.isMe
+                ? '#070314'
+                : '#e6f6ff',
+              border: `2px solid ${
+                plate.isSelected || plate.isMe ? '#070314' : '#6c3fd1'
+              }`,
+              boxShadow: '2px 2px 0 #070314'
+            }}
+            className={`absolute font-pixelBody font-medium normal-case tracking-normal whitespace-nowrap leading-tight ${
+              nameplates.length > 10
+                ? 'px-1.5 py-0 text-[11px] sm:text-xs'
+                : 'px-2 py-0.5 text-xs sm:text-sm'
+            }`}
+          >
+            {plate.label}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Pure 2D 2px x 2px Pixel Art spotlight stage (ZERO 3D, ZERO rotation)
+ * used inside Role Storytelling and Animated Rules ("Manual de la Aldea").
+ */
+export const RoleSpotlight2D: React.FC<{
+  traits: AvatarTraits;
+  roleOverlay: Role | null;
+  gesturePulse: number;
+  accentHex?: string;
+}> = ({ traits, roleOverlay, gesturePulse, accentHex = '#f7c948' }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pulseRef = useRef(0);
+  const lastPulseRef = useRef(gesturePulse);
+
+  useEffect(() => {
+    if (gesturePulse !== lastPulseRef.current) {
+      lastPulseRef.current = gesturePulse;
+      pulseRef.current = 1.0;
+    }
+  }, [gesturePulse]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const snow = Array.from({ length: 34 }, () => ({
+      x: Math.random() * 280,
+      y: Math.random() * 110,
+      speed: 10 + Math.random() * 10,
+      drift: Math.random() * Math.PI * 2
+    }));
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const syncSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(1, rect.width || 320);
+      const cssH = Math.max(1, rect.height || 192);
+      const uniformPs = Math.max(0.5, Math.min(PIXEL_SIZE, cssW / 160, cssH / 96));
+      const lw = Math.max(1, Math.round(cssW / uniformPs));
+      const lh = Math.max(1, Math.round(cssH / uniformPs));
+      if (canvas.width !== lw || canvas.height !== lh) {
+        canvas.width = lw;
+        canvas.height = lh;
+      }
+    };
+    syncSize();
+    window.addEventListener('resize', syncSize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null;
+    ro?.observe(canvas);
+
+    const render = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const timeSec = now / 1000;
+
+      if (pulseRef.current > 0) {
+        pulseRef.current = Math.max(0, pulseRef.current - dt * 1.9);
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const horizonY = Math.floor(h * 0.62);
+      const centerX = Math.floor(w / 2);
+
+      ctx.imageSmoothingEnabled = false;
+      drawSnowySpotlightBackdrop2D(ctx, w, h);
+
+      // Accent pixel pedestal tile under character
+      const footY = Math.min(h - 8, horizonY + 28);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(centerX - 24, footY - 4, 48, 8);
+      ctx.fillStyle = '#190e3d';
+      ctx.fillRect(centerX - 22, footY - 2, 44, 4);
+
+      // Eased jump/gesture bounce
+      const hop = Math.round(Math.sin(easeOutCubic(pulseRef.current) * Math.PI) * 8);
+      const frame: 0 | 1 | 2 =
+        pulseRef.current > 0.15 ? 2 : Math.floor(timeSec * 2.2) % 2 === 0 ? 0 : 1;
+
+      const sprite = getCharacterSprite2D(traits, {
+        alive: true,
+        roleOverlay,
+        frame,
+        facing: 'front'
+      });
+
+      ctx.drawImage(sprite, Math.round(centerX - SPRITE_W / 2), Math.round(footY - SPRITE_H - hop));
+
+      // Crisp 2x2px snow
+      snow.forEach((f) => {
+        f.y += f.speed * dt;
+        f.x += Math.sin(timeSec * 1.5 + f.drift) * 5 * dt;
+        if (f.y > h) {
+          f.y = -2;
+          f.x = Math.random() * w;
+        }
+        ctx.fillStyle = '#e6f6ff';
+        ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
+      });
+
+      rafId = window.requestAnimationFrame(render);
+    };
+
+    rafId = window.requestAnimationFrame(render);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', syncSize);
+      ro?.disconnect();
+    };
+  }, [traits, roleOverlay, accentHex]);
+
+  return (
+    <div
+      className="w-full h-48 sm:h-52 bg-px-bg relative overflow-hidden"
+      style={{ border: '2px solid #6c3fd1', boxShadow: 'inset 2px 2px 0 #070314' }}
+    >
+      <canvas ref={canvasRef} className="w-full h-full block" style={{ imageRendering: 'pixelated' }} />
+    </div>
+  );
+};

@@ -1,0 +1,88 @@
+import { PrivatePlayerInfo, PublicPlayer, SanitizedRoomState } from '../../../shared/types';
+import { InternalPlayer, InternalRoom } from './GameEngine';
+
+export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): SanitizedRoomState {
+  const viewer = room.players.find((p) => p.id === viewerId);
+  const revealAllRoles = room.phase === 'GAME_OVER';
+
+  const players: PublicPlayer[] = room.players.map((p: InternalPlayer) => {
+    const base: PublicPlayer = {
+      id: p.id,
+      name: p.name,
+      isHost: p.isHost,
+      alive: p.alive,
+      connected: p.connected,
+      chatColor: p.chatColor,
+      avatar: p.avatar,
+      hasSubmittedClue: p.hasSubmittedClue,
+      hasSubmittedNightAction: p.hasSubmittedNightAction,
+      readyForNextPhase: p.readyForNextPhase,
+      eliminatedRound: p.eliminatedRound,
+      spectatorEmojiUsedThisRound: p.spectatorEmojiUsedThisRound
+    };
+    if (revealAllRoles && p.role) {
+      base.revealedRole = p.role;
+    }
+    return base;
+  });
+
+  const meRole = viewer?.role ?? null;
+  let submittedNightTargetId: string | null = null;
+  if (viewer && room.phase === 'NIGHT_ACTIONS') {
+    if (meRole === 'GRINCH') submittedNightTargetId = room.nightSubmissions.grinchTargetId;
+    if (meRole === 'DUENDE') submittedNightTargetId = room.nightSubmissions.duendeTargetId;
+    if (meRole === 'SANTA') submittedNightTargetId = room.nightSubmissions.santaTargetId;
+  }
+
+  const me: PrivatePlayerInfo = {
+    playerId: viewerId,
+    role: meRole,
+    secretCategory:
+      room.settings.secretWordEnabled && meRole === 'GRINCH' ? room.secretCategory : null,
+    secretWord:
+      room.settings.secretWordEnabled && meRole && meRole !== 'GRINCH' ? room.secretWord : null,
+    canDuendeSaveSelf:
+      meRole === 'DUENDE' ? room.duendeLastSavedSelfRound !== room.round - 1 : false,
+    submittedNightTargetId,
+    grinchCanGuessWord:
+      meRole === 'GRINCH' &&
+      Boolean(viewer?.alive) &&
+      room.settings.secretWordEnabled &&
+      Boolean(room.secretWord) &&
+      room.phase === 'NIGHT_ACTIONS',
+    grinchLastGuessFailedRound: null,
+    santaLastResult: null
+  };
+
+  // Show clues of current round only after DAY_CLUES ends (so nobody copies during typing),
+  // plus all clues from previous rounds and own clue during DAY_CLUES.
+  const visibleClues = room.clues.filter((c) => {
+    if (c.round < room.round) return true;
+    if (room.phase === 'DAY_CLUES') return c.playerId === viewerId;
+    return true;
+  });
+
+  // Spectators (eliminated players) can chat privately with other eliminated players.
+  // Alive players NEVER receive spectator-only messages until GAME_OVER.
+  const canSeeSpectatorChat = !viewer?.alive || room.phase === 'GAME_OVER';
+  const visibleChat = room.chat.filter((m) => !m.isSpectatorOnly || canSeeSpectatorChat);
+
+  return {
+    code: room.code,
+    phase: room.phase,
+    round: room.round,
+    phaseEndsAt: room.phaseEndsAt,
+    serverNow: Date.now(),
+    settings: room.settings,
+    players,
+    clues: visibleClues,
+    morningReport: room.morningReport,
+    history: room.history,
+    winner: room.winner,
+    winReason: room.winReason,
+    winCause: room.winCause,
+    chat: visibleChat,
+    spectatorEmojis: room.spectatorEmojis,
+    me
+  };
+}

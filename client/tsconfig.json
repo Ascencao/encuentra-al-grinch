@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src/**/*", "../shared/**/*"],
+  "exclude": [
+    "src/scene/ClayAvatar3D.tsx",
+    "src/scene/clayTextures.ts",
+    "src/scene/PixelAvatar3D.tsx",
+    "src/scene/pixelArtAssets.ts",
+    "src/scene/VillageScene3D.tsx"
+  ]
+}
