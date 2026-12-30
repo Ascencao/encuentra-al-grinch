@@ -28,6 +28,13 @@ const FACE_W = 44;
 const FACE_H = 36;
 const faceCache = new Map<Role, HTMLCanvasElement>();
 
+const ROLE_CROP_Y: Record<Role, number> = {
+  GRINCH: 3,
+  SANTA: 5,
+  DUENDE: 2,
+  RENO: 2
+};
+
 export function getRoleFaceCanvas(role: Role): HTMLCanvasElement {
   const cached = faceCache.get(role);
   if (cached) return cached;
@@ -42,7 +49,7 @@ export function getRoleFaceCanvas(role: Role): HTMLCanvasElement {
   c.height = FACE_H;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sprite, 0, 0, FACE_W, FACE_H, 0, 0, FACE_W, FACE_H);
+  ctx.drawImage(sprite, 0, ROLE_CROP_Y[role], FACE_W, FACE_H, 0, 0, FACE_W, FACE_H);
   faceCache.set(role, c);
   return c;
 }

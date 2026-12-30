@@ -526,9 +526,16 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
       ctx.fillRect(rx + 2, ry - 5, 4, 3);
     };
 
-    const drawMagicSphere = (cx: number, cy: number, radius: number, timeSec: number) => {
+    const drawMagicSphere = (
+      cx: number,
+      cy: number,
+      radius: number,
+      timeSec: number,
+      withBlockPulse = false
+    ) => {
       ctx.save();
-      ctx.fillStyle = 'rgba(61, 242, 230, 0.24)';
+      const pulseGold = withBlockPulse ? Math.max(0, Math.sin(timeSec * 2.4)) : 0;
+      ctx.fillStyle = `rgba(61, 242, 230, ${0.24 + pulseGold * 0.14})`;
       for (let y = -radius; y <= radius; y += 2) {
         const half = Math.round(Math.sqrt(Math.max(0, radius * radius - y * y)));
         ctx.fillRect(Math.round(cx - half), Math.round(cy + y), half * 2, 2);
@@ -537,8 +544,24 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
         const ang = (a / 48) * Math.PI * 2;
         const rx = Math.round(cx + Math.cos(ang) * radius);
         const ry = Math.round(cy + Math.sin(ang) * radius);
-        ctx.fillStyle = a % 3 === 0 ? '#ffffff' : a % 2 === 0 ? '#3df2e6' : '#f7c948';
+        ctx.fillStyle =
+          pulseGold > 0.45 && a % 2 === 0
+            ? '#fff6a6'
+            : a % 3 === 0
+            ? '#ffffff'
+            : a % 2 === 0
+            ? '#3df2e6'
+            : '#f7c948';
         ctx.fillRect(rx, ry, 2, 2);
+      }
+      // 2.8 Expanding golden shield shockwave arc on the Grinch-facing left edge when blocking
+      if (pulseGold > 0.2) {
+        const wr = Math.round(radius + 2 + pulseGold * 7);
+        for (let a = -10; a <= 10; a += 2) {
+          const ang = Math.PI + a * 0.08;
+          ctx.fillStyle = pulseGold > 0.6 ? '#fff6a6' : '#f7c948';
+          ctx.fillRect(Math.round(cx + Math.cos(ang) * wr), Math.round(cy + Math.sin(ang) * wr), 2, 2);
+        }
       }
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.fillRect(Math.round(cx - radius * 0.52), Math.round(cy - radius * 0.56), 6, 2);
@@ -551,6 +574,21 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
         ctx.fillRect(sx, sy, 2, 2);
       }
       ctx.restore();
+    };
+
+    // Proposal B: Pixel-art camera zoom corner brackets for close-up scenes
+    const drawCameraZoomFrame = (timeSec: number) => {
+      const col = Math.sin(timeSec * 3.5) > 0 ? '#f7c948' : '#ffe68a';
+      ctx.fillStyle = '#0e071a';
+      ctx.fillRect(4, 4, 18, 5); ctx.fillRect(4, 4, 5, 18);
+      ctx.fillRect(W - 22, 4, 18, 5); ctx.fillRect(W - 9, 4, 5, 18);
+      ctx.fillRect(4, H - 9, 18, 5); ctx.fillRect(4, H - 22, 5, 18);
+      ctx.fillRect(W - 22, H - 9, 18, 5); ctx.fillRect(W - 9, H - 22, 5, 18);
+      ctx.fillStyle = col;
+      ctx.fillRect(5, 5, 16, 3); ctx.fillRect(5, 5, 3, 16);
+      ctx.fillRect(W - 21, 5, 16, 3); ctx.fillRect(W - 8, 5, 3, 16);
+      ctx.fillRect(5, H - 8, 16, 3); ctx.fillRect(5, H - 21, 3, 16);
+      ctx.fillRect(W - 21, H - 8, 16, 3); ctx.fillRect(W - 8, H - 21, 3, 16);
     };
 
     const drawPrisonBars = () => {
@@ -566,8 +604,10 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
         ctx.fillStyle = '#929ebe';
         ctx.fillRect(0, hy + 2, W, 1);
       });
-      // Vertical iron bars
+      // Vertical iron bars + 2.7 cast shadows on the Grinch/cell behind them
       barPositions.forEach((bx) => {
+        ctx.fillStyle = 'rgba(10, 12, 24, 0.42)';
+        ctx.fillRect(bx + 5, 0, 5, H);
         ctx.fillStyle = '#0e071a';
         ctx.fillRect(bx - 5, 0, 10, H);
         ctx.fillStyle = '#2a3044';
@@ -576,7 +616,6 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
         ctx.fillRect(bx - 3, 0, 4, H);
         ctx.fillStyle = '#9aa6c8';
         ctx.fillRect(bx - 2, 0, 2, H);
-        // Rivets on crossbars
         [17, H - 15].forEach((ry) => {
           ctx.fillStyle = '#c8d4f0';
           ctx.fillRect(bx - 1, ry, 2, 2);
@@ -611,24 +650,24 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
           break;
         }
         case 'DUENDE_SAVED': {
-          // UNCHANGED: Grinch peeks behind tree, Duende + player in magic sphere
+          // Grinch peeks behind tree, Duende + player in magic sphere with golden block pulse (2.8)
           const tree = getRoundedWinterTreeCanvas('md', 1);
           const peek = Math.round(Math.sin(t * 2.4) * 8);
           drawSprite('GRINCH', FALLBACK_AVATAR, 60 + peek, footY - 2, 'right', frameIdle);
           ctx.drawImage(tree, 18, footY - tree.height + 6);
           drawSprite('DUENDE', FALLBACK_AVATAR, 146, footY, 'right', 2);
           drawSprite(null, targetTraits, 206, footY, 'front', frameIdle);
-          drawMagicSphere(206, footY - 32, 34, t);
+          drawMagicSphere(206, footY - 32, 34, t, true);
           break;
         }
         case 'DUENDE_SAVED_SELF': {
-          // UNCHANGED: Grinch peeks behind tree, Duende in his own magic sphere
+          // Grinch peeks behind tree, Duende in his own magic sphere with golden block pulse (2.8)
           const tree = getRoundedWinterTreeCanvas('md', 1);
           const peek = Math.round(Math.sin(t * 2.4) * 8);
           drawSprite('GRINCH', FALLBACK_AVATAR, 62 + peek, footY - 2, 'right', frameIdle);
           ctx.drawImage(tree, 20, footY - tree.height + 6);
           drawSprite('DUENDE', FALLBACK_AVATAR, 192, footY, 'front', 2);
-          drawMagicSphere(192, footY - 32, 35, t);
+          drawMagicSphere(192, footY - 32, 35, t, true);
           break;
         }
         case 'DUENDE_PATROL': {
@@ -657,6 +696,12 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
           break;
         }
         case 'SANTA_FOUND': {
+          // 2.7 Overhead prison spotlight cone illuminating the cell
+          for (let s = 0; s < 14; s += 1) {
+            const hw = 34 + s * 6;
+            ctx.fillStyle = 'rgba(255, 240, 168, 0.08)';
+            ctx.fillRect(W / 2 - hw, s * 10, hw * 2, 10);
+          }
           // Close-up of angry Grinch behind prison bars on cobblestone wall (no snowy background)
           const quiver = Math.round(Math.sin(t * 16) * 0.6);
           const p = drawCloseUpPortrait('GRINCH', FALLBACK_AVATAR, W / 2 + quiver, 24, 3, 'front');
@@ -823,6 +868,32 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
           ctx.fillStyle = '#e6f6ff';
           ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
         });
+      }
+
+      // Proposal B: Pixel camera zoom frame on close-up portrait scenes
+      const isCloseUpScene =
+        beat.kind === 'GRINCH_HIT' ||
+        beat.kind === 'DUENDE_IDLE' ||
+        beat.kind === 'QUIET_NIGHT' ||
+        beat.kind === 'SANTA_FOUND' ||
+        beat.kind === 'SANTA_MISS' ||
+        beat.kind === 'SANTA_IDLE' ||
+        beat.kind === 'WIN_GRINCH_SANTA' ||
+        beat.kind === 'WIN_GRINCH_WORD' ||
+        beat.kind === 'WIN_GRINCH_1V1';
+      if (isCloseUpScene) {
+        drawCameraZoomFrame(t);
+      }
+
+      // 2.9 Crisp 180ms pixel-curtain wipe transition when entering a scene
+      if (t < 0.18) {
+        const wipe = 1 - t / 0.18;
+        const barW = Math.ceil(W * wipe);
+        ctx.fillStyle = '#0e071a';
+        for (let row = 0; row < H; row += 8) {
+          const stagger = (row / 8) % 2 === 0 ? 0 : 12;
+          ctx.fillRect(0, row, Math.max(0, barW - stagger), 8);
+        }
       }
 
       raf = window.requestAnimationFrame(render);

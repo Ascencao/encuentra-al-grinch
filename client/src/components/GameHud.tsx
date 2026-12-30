@@ -210,7 +210,7 @@ export const GameHud: React.FC = () => {
       )}
 
       {/* TOP SOLID PIXEL BAR (single clean row on mobile, rich info on desktop) */}
-      <header className="fixed top-0 inset-x-0 z-20 p-2 sm:p-3 flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
+      <header className="fixed top-0 inset-x-0 z-20 p-2 sm:p-3 safe-top flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 pixel-panel px-2.5 sm:px-3 py-1.5 min-w-0">
           <span className="hidden sm:inline font-pixelTitle text-base text-px-gold tracking-widest">
             {room.code}
@@ -296,7 +296,7 @@ export const GameHud: React.FC = () => {
             <MessageSquare className="w-4 h-4" />
             {!chatOpen && hasUnreadChat && (
               <span
-                className="absolute -top-1 -right-1 w-3 h-3 bg-px-santa border-2 border-px-ink"
+                className="animate-chat-blink absolute -top-1 -right-1 w-3 h-3 bg-px-santa border-2 border-px-ink"
                 aria-label="Mensajes nuevos sin leer"
               />
             )}
@@ -330,7 +330,7 @@ export const GameHud: React.FC = () => {
 
       {/* SOLID PIXEL CHAT — ALWAYS opens fullscreen in all phases */}
       {chatOpen && (
-        <aside className="fixed inset-2 sm:inset-4 top-16 sm:top-16 bottom-2 sm:bottom-4 z-30 pixel-panel animate-pixel-in flex flex-col">
+        <aside className="fixed inset-2 sm:inset-4 top-16 sm:top-16 bottom-2 sm:bottom-4 safe-bottom z-30 pixel-panel animate-pixel-in flex flex-col">
           <div className="shrink-0 pixel-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-px-gold" />
@@ -490,8 +490,8 @@ export const GameHud: React.FC = () => {
         room.phase !== 'ROLE_REVEAL' &&
         !isFullscreenDebate &&
         !showCinematicOverlay && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-2 sm:p-4 flex justify-center">
-          <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl p-3 sm:p-4 max-h-[56vh] flex flex-col gap-2.5">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-2 sm:p-4 safe-bottom flex justify-center">
+          <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl p-3 sm:p-4 max-h-[56dvh] flex flex-col gap-2.5">
             {/* Compact Role + 4-Step Round Progress + Collapse Toggle */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-px-surface">
               <div className="flex items-center gap-2 min-w-0">
@@ -580,12 +580,12 @@ export const GameHud: React.FC = () => {
             {room.phase === 'DAY_CLUES' && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold uppercase text-px-gold">
-                    Escribe una pista breve sobre la palabra navideña
+                  <h3 className="text-sm sm:text-base font-bold uppercase text-px-gold">
+                    Pista · Ronda {room.round}
                   </h3>
-                  <span className="text-sm text-px-ice font-bold">
+                  <span className="pixel-tag px-2 py-0.5 text-xs text-px-ice font-bold">
                     {room.players.filter((p) => p.alive && p.hasSubmittedClue).length}/
-                    {room.players.filter((p) => p.alive).length} enviadas
+                    {room.players.filter((p) => p.alive).length}
                   </span>
                 </div>
                 {isAlive ? (
@@ -683,29 +683,26 @@ export const GameHud: React.FC = () => {
             {/* NIGHT ACTIONS */}
             {room.phase === 'NIGHT_ACTIONS' && (
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-bold uppercase text-px-gold flex items-center gap-1.5">
-                    <Moon className="w-4 h-4 text-px-ice" />
-                    {myRole === 'RENO'
-                      ? 'La aldea duerme: espera el amanecer'
-                      : 'Toca un personaje o elige tu objetivo secreto'}
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm sm:text-base font-bold uppercase text-px-gold flex items-center gap-1.5">
+                    <Moon className="w-4 h-4 text-px-ice shrink-0" />
+                    {myRole === 'RENO' ? 'La aldea duerme' : 'Elige objetivo secreto'}
                   </h3>
-                  <span className="text-sm text-px-ice">Avanza automáticamente al vencer el reloj</span>
                 </div>
 
                 {!isAlive ? (
                   <SpectatorBar />
                 ) : myRole === 'RENO' ? (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-base text-px-snow">
-                      Confirma descanso para mantener ocultos los tiempos de respuesta del equipo.
+                    <p className="text-sm sm:text-base text-px-snow">
+                      La aldea duerme. Confirma descanso.
                     </p>
                     <button
                       disabled={mePlayer?.hasSubmittedNightAction}
                       onClick={() => void submitNightAction(null)}
-                      className="pixel-btn px-4 py-2 bg-px-duende text-px-ink font-bold text-sm uppercase disabled:opacity-50"
+                      className="pixel-btn shrink-0 px-4 py-2 bg-px-duende text-px-ink font-bold text-sm uppercase disabled:opacity-50"
                     >
-                      {mePlayer?.hasSubmittedNightAction ? 'Confirmado' : nightActionLabel}
+                      {mePlayer?.hasSubmittedNightAction ? 'Confirmado ✓' : nightActionLabel}
                     </button>
                   </div>
                 ) : (
@@ -746,17 +743,17 @@ export const GameHud: React.FC = () => {
                     </div>
 
                     {myRole === 'DUENDE' && !room.me.canDuendeSaveSelf && (
-                      <p className="text-xs sm:text-sm text-px-gold flex items-center gap-1.5">
-                        <Shield className="w-4 h-4 shrink-0" />
-                        Ya te salvaste en la ronda anterior; protege a otra persona esta noche.
+                      <p className="text-xs text-px-gold flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 shrink-0" />
+                        No puedes protegerte dos noches seguidas.
                       </p>
                     )}
 
                     <div className="sticky bottom-0 pt-2 bg-px-panel border-t-2 border-px-surface flex items-center justify-between gap-2">
                       <span className="text-xs sm:text-sm text-px-ice">
                         {room.me.submittedNightTargetId
-                          ? 'Decisión guardada (✓). Puedes cambiarla antes de 0:00.'
-                          : 'Elige un nickname y confirma.'}
+                          ? 'Guardado ✓ · editable hasta 0:00'
+                          : 'Elige objetivo y confirma.'}
                       </span>
                       <button
                         disabled={
@@ -766,9 +763,9 @@ export const GameHud: React.FC = () => {
                         className="pixel-btn shrink-0 px-3.5 sm:px-4 py-2 bg-px-grinch text-px-ink font-bold text-xs sm:text-sm uppercase disabled:opacity-45"
                       >
                         {selectedPlayerId && selectedPlayerId === room.me.submittedNightTargetId
-                          ? 'Decisión guardada ✓'
+                          ? 'Guardado ✓'
                           : room.me.submittedNightTargetId
-                          ? 'Cambiar decisión'
+                          ? 'Cambiar'
                           : nightActionLabel}
                       </button>
                     </div>

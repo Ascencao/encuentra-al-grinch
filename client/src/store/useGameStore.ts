@@ -11,28 +11,77 @@ import {
 import { soundEngine } from '../audio/SoundEngine';
 
 const SESSION_KEY = 'encuentra_al_grinch_session';
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+interface StoredSession extends RoomSessionReceipt {
+  savedAt: number;
+}
 
 function saveSession(receipt: RoomSessionReceipt): void {
+  const payload: StoredSession = { ...receipt, savedAt: Date.now() };
+  const serialized = JSON.stringify(payload);
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(receipt));
+    sessionStorage.setItem(SESSION_KEY, serialized);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    localStorage.setItem(SESSION_KEY, serialized);
+    localStorage.setItem(`${SESSION_KEY}_${receipt.code}`, serialized);
   } catch {
     // ignore storage errors
   }
 }
 
-function loadSession(): RoomSessionReceipt | null {
+function parseStoredSession(raw: string | null): RoomSessionReceipt | null {
+  if (!raw) return null;
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as RoomSessionReceipt;
+    const parsed = JSON.parse(raw) as StoredSession;
+    if (!parsed?.code || !parsed?.playerId || !parsed?.reconnectToken) return null;
+    if (parsed.savedAt && Date.now() - parsed.savedAt > SESSION_TTL_MS) return null;
+    return {
+      code: parsed.code,
+      playerId: parsed.playerId,
+      reconnectToken: parsed.reconnectToken
+    };
   } catch {
     return null;
   }
 }
 
-function clearSession(): void {
+function loadSession(preferredRoomCode?: string): RoomSessionReceipt | null {
   try {
+    if (preferredRoomCode) {
+      const byCode = parseStoredSession(
+        localStorage.getItem(`${SESSION_KEY}_${preferredRoomCode.toUpperCase()}`)
+      );
+      if (byCode) return byCode;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const fromSession = parseStoredSession(sessionStorage.getItem(SESSION_KEY));
+    if (fromSession) return fromSession;
+  } catch {
+    // ignore
+  }
+  try {
+    return parseStoredSession(localStorage.getItem(SESSION_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function clearSession(roomCode?: string): void {
+  try {
+    const current = parseStoredSession(localStorage.getItem(SESSION_KEY));
+    const codeToRemove = roomCode || current?.code;
     sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+    if (codeToRemove) {
+      localStorage.removeItem(`${SESSION_KEY}_${codeToRemove}`);
+    }
   } catch {
     // ignore
   }
@@ -41,6 +90,8 @@ function clearSession(): void {
 interface GameStore {
   socket: Socket | null;
   connected: boolean;
+  reconnecting: boolean;
+  reconnectingCode: string | null;
   clockOffsetMs: number;
   room: SanitizedRoomState | null;
   error: string | null;
@@ -54,6 +105,7 @@ interface GameStore {
   selectedPlayerId: string | null;
 
   initSocket: () => void;
+  cancelReconnect: () => void;
   setError: (err: string | null) => void;
   setChatError: (err: string | null) => void;
   setGrinchGuessFeedback: (msg: string | null) => void;
@@ -83,9 +135,20 @@ let lastPhaseSeen: GamePhase | null = null;
 let lastEmojiCount = 0;
 let lastSeenChatId: string | null = null;
 
+const INITIAL_URL_SALA =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('sala')?.trim().toUpperCase() || undefined
+    : undefined;
+const INITIAL_SAVED = typeof window !== 'undefined' ? loadSession(INITIAL_URL_SALA) : null;
+const INITIAL_SHOULD_RECONNECT = Boolean(
+  INITIAL_SAVED && (!INITIAL_URL_SALA || INITIAL_SAVED.code === INITIAL_URL_SALA)
+);
+
 export const useGameStore = create<GameStore>((set, get) => ({
   socket: null,
   connected: false,
+  reconnecting: INITIAL_SHOULD_RECONNECT,
+  reconnectingCode: INITIAL_SHOULD_RECONNECT ? INITIAL_SAVED!.code : null,
   clockOffsetMs: 0,
   room: null,
   error: null,
@@ -109,22 +172,29 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
 
     const syncSavedSession = () => {
-      const saved = loadSession();
       const urlSala = new URLSearchParams(window.location.search).get('sala')?.trim().toUpperCase();
+      const saved = loadSession(urlSala || get().room?.code);
       if (saved && (get().room?.code === saved.code || !urlSala || saved.code === urlSala)) {
+        if (!get().room) {
+          set({ reconnecting: true, reconnectingCode: saved.code });
+        }
         socket.emit('room:reconnect', saved, (res: { ok: boolean; error?: string }) => {
           if (!res?.ok) {
-            clearSession();
-            if (get().room) {
-              set({
-                room: null,
-                selectedPlayerId: null,
-                chatOpen: false,
-                notice: 'La sesión expiró o el servidor se reinició. Crea o únete a una sala.'
-              });
-            }
+            clearSession(saved.code);
+            set({
+              reconnecting: false,
+              reconnectingCode: null,
+              room: null,
+              selectedPlayerId: null,
+              chatOpen: false,
+              notice: get().room
+                ? 'La sesión expiró o el servidor se reinició. Crea o únete a una sala.'
+                : 'La sala anterior ya cerró. Puedes crear o unirte a una nueva.'
+            });
           }
         });
+      } else if (get().reconnecting) {
+        set({ reconnecting: false, reconnectingCode: null });
       }
     };
 
@@ -199,6 +269,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           latestMsg.playerId !== nextState.me.playerId
         ) {
           nextUnread = true;
+          soundEngine.chatPing();
         }
         lastSeenChatId = latestMsg.id;
       }
@@ -214,6 +285,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       set({
         room: nextState,
+        reconnecting: false,
+        reconnectingCode: null,
         clockOffsetMs,
         chatOpen: nextChatOpen,
         hasUnreadChat: nextUnread,
@@ -228,6 +301,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       soundEngine.clayTap();
       set({
         room: null,
+        reconnecting: false,
+        reconnectingCode: null,
         selectedPlayerId: null,
         chatOpen: false,
         hasUnreadChat: false,
@@ -237,6 +312,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
 
     set({ socket });
+  },
+
+  cancelReconnect: () => {
+    clearSession(get().reconnectingCode || undefined);
+    set({ reconnecting: false, reconnectingCode: null });
   },
 
   setError: (error) => set({ error }),
@@ -353,11 +433,29 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }),
 
   leaveLocal: () => {
-    clearSession();
-    lastPhaseSeen = null;
-    get().socket?.disconnect();
-    set({ socket: null, room: null, connected: false, selectedPlayerId: null });
-    get().initSocket();
+    const socket = get().socket;
+    const roomCode = get().room?.code;
+    const finishLeave = () => {
+      clearSession(roomCode);
+      lastPhaseSeen = null;
+      lastSeenChatId = null;
+      socket?.disconnect();
+      set({
+        socket: null,
+        room: null,
+        connected: false,
+        selectedPlayerId: null,
+        chatOpen: false,
+        hasUnreadChat: false,
+        chatError: null
+      });
+      get().initSocket();
+    };
+    if (socket?.connected && get().room?.phase === 'LOBBY') {
+      socket.emit('room:leave', () => finishLeave());
+    } else {
+      finishLeave();
+    }
   },
 
   markReady: () => {

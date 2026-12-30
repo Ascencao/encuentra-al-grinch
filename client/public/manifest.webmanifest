@@ -1,0 +1,25 @@
+{
+  "name": "Encuentra al Grinch · Aldea Pixel",
+  "short_name": "Grinch",
+  "description": "Juego navideño de deducción social en tiempo real en el Polo Norte.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1120",
+  "theme_color": "#16203c",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

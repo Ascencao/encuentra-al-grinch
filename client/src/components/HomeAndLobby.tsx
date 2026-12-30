@@ -3,16 +3,63 @@ import {
   BookOpen,
   Check,
   Copy,
+  HelpCircle,
   Play,
   Settings,
   Snowflake,
   Trash2,
   Users,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from 'lucide-react';
+import { Role } from '../../../shared/types';
 import { useGameStore } from '../store/useGameStore';
 import { soundEngine } from '../audio/SoundEngine';
+import { RoleFace, ROLE_THEME } from './RoleFace';
+
+const QUICK_ROLES: Array<{ role: Role; action: string }> = [
+  { role: 'GRINCH', action: 'Ataca de noche o adivina la palabra.' },
+  { role: 'SANTA', action: 'Investiga de noche y atrapa al Grinch.' },
+  { role: 'DUENDE', action: 'Protege a 1 jugador cada noche.' },
+  { role: 'RENO', action: 'Da pistas y debate para guiar a Santa.' }
+];
+
+const QUICK_STEPS = ['1. Pista', '2. Debate', '3. Noche', '4. Amanecer'];
+
+const QuickSummaryContent: React.FC = () => (
+  <div className="space-y-2">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+      {QUICK_ROLES.map((item) => {
+        const theme = ROLE_THEME[item.role];
+        return (
+          <div
+            key={item.role}
+            className="p-2 bg-px-bg border-2 flex flex-col items-center text-center gap-1"
+            style={{ borderColor: theme.border }}
+          >
+            <RoleFace role={item.role} scale={1} className="shrink-0" />
+            <span
+              className="text-[11px] font-bold uppercase tracking-wide leading-none"
+              style={{ color: theme.border }}
+            >
+              {theme.label}
+            </span>
+            <p className="text-[11px] text-px-snow leading-tight">{item.action}</p>
+          </div>
+        );
+      })}
+    </div>
+    <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5 text-[11px] font-bold uppercase">
+      {QUICK_STEPS.map((step, idx) => (
+        <React.Fragment key={step}>
+          <span className="pixel-tag px-1.5 py-0.5 text-px-gold">{step}</span>
+          {idx < QUICK_STEPS.length - 1 && <span className="text-px-ice">→</span>}
+        </React.Fragment>
+      ))}
+    </div>
+  </div>
+);
 
 export const HomeScreen: React.FC = () => {
   const { createRoom, joinRoom, error, notice, setRulesOpen, muted, toggleMuted, connected } =
@@ -29,6 +76,7 @@ export const HomeScreen: React.FC = () => {
   });
   const [busy, setBusy] = useState(false);
   const [slowWake, setSlowWake] = useState(false);
+  const [quickGuideOpen, setQuickGuideOpen] = useState(false);
 
   React.useEffect(() => {
     if (connected) {
@@ -187,23 +235,103 @@ export const HomeScreen: React.FC = () => {
                 : 'Entrar a la sala'}
             </button>
           </form>
+
+          <div className="pt-1 border-t-2 border-px-surface flex justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.clayTap();
+                setQuickGuideOpen(true);
+              }}
+              className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-gold text-xs font-bold uppercase"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              ¿Cómo se juega? (10 seg)
+            </button>
+          </div>
         </div>
       </div>
+
+      {quickGuideOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-px-ink/80 flex items-center justify-center p-3 sm:p-4 safe-top safe-bottom"
+          onClick={() => setQuickGuideOpen(false)}
+        >
+          <div
+            className="pixel-panel animate-pixel-in w-full max-w-2xl max-h-[85dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pixel-header-strip px-4 py-2.5 flex items-center justify-between gap-2">
+              <span className="text-sm font-bold uppercase text-px-gold flex items-center gap-1.5">
+                <HelpCircle className="w-4 h-4" />
+                Resumen rápido · Roles y ronda
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.clayTap();
+                  setQuickGuideOpen(false);
+                }}
+                className="pixel-btn p-1 bg-px-surface text-px-snow"
+                aria-label="Cerrar resumen"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3 sm:p-4 space-y-3">
+              <QuickSummaryContent />
+              <div className="flex items-center justify-end gap-2 pt-1 border-t-2 border-px-surface">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.clayTap();
+                    setQuickGuideOpen(false);
+                    setRulesOpen(true);
+                  }}
+                  className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 bg-px-surface text-px-gold text-xs font-bold uppercase"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Manual completo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.clayTap();
+                    setQuickGuideOpen(false);
+                  }}
+                  className="pixel-btn px-3.5 py-1.5 bg-px-gold text-px-ink text-xs font-bold uppercase"
+                >
+                  Entendido
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
 export const LobbyOverlay: React.FC = () => {
-  const { room, updateSettings, kickPlayer, startGame, closeRoom, leaveLocal, error } = useGameStore();
+  const { room, updateSettings, kickPlayer, startGame, closeRoom, leaveLocal, error, setError } =
+    useGameStore();
   const [copied, setCopied] = useState(false);
   const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   React.useEffect(() => {
     if (!confirmClose) return;
     const t = window.setTimeout(() => setConfirmClose(false), 4000);
     return () => window.clearTimeout(t);
   }, [confirmClose]);
+
+  React.useEffect(() => {
+    if (!confirmLeave) return;
+    const t = window.setTimeout(() => setConfirmLeave(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmLeave]);
 
   // Local draft inputs so typing (including spaces & erasing numbers) is 100% fluid without server echo overwrites
   const [draftCategory, setDraftCategory] = useState(room?.settings.customCategory ?? '');
@@ -276,7 +404,11 @@ export const LobbyOverlay: React.FC = () => {
     Boolean(draftCategory.trim()) !== Boolean(draftWord.trim());
 
   const handleStartGame = async () => {
-    if (hasIncompleteCustomWord) return;
+    if (hasIncompleteCustomWord) {
+      setError('Completa categoría y palabra clave, o deja ambos campos vacíos para usar una aleatoria.');
+      return;
+    }
+    setError(null);
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const nextClues = clampNum(draftClues, room.settings.cluesSeconds, 15, 120);
     const nextDebate = clampNum(draftDebate, room.settings.debateSeconds, 20, 240);
@@ -313,8 +445,8 @@ export const LobbyOverlay: React.FC = () => {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-3 sm:p-4 flex justify-center">
-      <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl max-h-[60vh] overflow-y-auto">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 p-3 sm:p-4 safe-bottom flex justify-center">
+      <div className="pointer-events-auto pixel-panel animate-pixel-in w-full max-w-3xl max-h-[60dvh] overflow-y-auto">
         <div className="pixel-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <span className="text-sm uppercase font-bold text-px-ice">Sala:</span>
@@ -343,12 +475,29 @@ export const LobbyOverlay: React.FC = () => {
               type="button"
               onClick={() => {
                 soundEngine.clayTap();
-                setMobileSettingsOpen((v) => !v);
+                setMobileSummaryOpen((v) => !v);
+                setMobileSettingsOpen(false);
               }}
-              className="sm:hidden pixel-btn flex items-center gap-1 px-2.5 py-1 bg-px-surface text-px-gold text-xs font-bold uppercase"
+              className={`sm:hidden pixel-btn flex items-center gap-1 px-2 py-1 text-xs font-bold uppercase ${
+                mobileSummaryOpen ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-ice'
+              }`}
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              Roles
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.clayTap();
+                setMobileSettingsOpen((v) => !v);
+                setMobileSummaryOpen(false);
+              }}
+              className={`sm:hidden pixel-btn flex items-center gap-1 px-2 py-1 text-xs font-bold uppercase ${
+                mobileSettingsOpen ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-gold'
+              }`}
             >
               <Settings className="w-3.5 h-3.5" />
-              {mobileSettingsOpen ? 'Ocultar' : 'Ajustes'}
+              Ajustes
             </button>
           </div>
         </div>
@@ -392,32 +541,41 @@ export const LobbyOverlay: React.FC = () => {
             ))}
           </div>
 
+          {/* Quick visual summary of the 4 roles and 4-step round loop */}
+          <div className={`${mobileSummaryOpen ? 'block' : 'hidden sm:block'} pixel-subpanel p-2.5`}>
+            <QuickSummaryContent />
+          </div>
+
           <div className={`${mobileSettingsOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 gap-3`}>
             <div className="pixel-subpanel p-3 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold uppercase text-px-gold flex items-center gap-1.5">
-                  <Settings className="w-4 h-4" />
-                  Palabra secreta navideña
+                  <Settings className="w-4 h-4 shrink-0" />
+                  Palabra secreta
                 </span>
-                {isHost ? (
-                  <input
-                    type="checkbox"
-                    checked={room.settings.secretWordEnabled}
-                    onChange={(e) => {
-                      soundEngine.clayTap();
-                      void updateSettings({ secretWordEnabled: e.target.checked });
-                    }}
-                    className="w-4 h-4 accent-px-grinch cursor-pointer"
-                  />
-                ) : (
-                  <span className="text-sm text-px-grinch font-bold uppercase">
-                    {room.settings.secretWordEnabled ? 'Activa' : 'Inactiva'}
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {room.settings.secretWordEnabled && (
+                    <span className="pixel-tag px-1.5 py-0.5 text-[11px] font-bold text-px-ice">
+                      Grinch: solo categoría
+                    </span>
+                  )}
+                  {isHost ? (
+                    <input
+                      type="checkbox"
+                      checked={room.settings.secretWordEnabled}
+                      onChange={(e) => {
+                        soundEngine.clayTap();
+                        void updateSettings({ secretWordEnabled: e.target.checked });
+                      }}
+                      className="w-4 h-4 accent-px-grinch cursor-pointer"
+                    />
+                  ) : (
+                    <span className="text-xs text-px-grinch font-bold uppercase">
+                      {room.settings.secretWordEnabled ? 'Activa' : 'Inactiva'}
+                    </span>
+                  )}
+                </div>
               </div>
-              <p className="text-sm text-px-ice">
-                Renos, Duende y Santa reciben la palabra; el Grinch solo ve la categoría.
-              </p>
               {isHost && room.settings.secretWordEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   <input
@@ -462,24 +620,21 @@ export const LobbyOverlay: React.FC = () => {
                   />
                 </div>
               )}
-              {isHost && hasIncompleteCustomWord && (
-                <p className="text-xs font-bold text-px-gold">
-                  Completa categoría y palabra clave, o deja ambos campos vacíos para usar una aleatoria.
-                </p>
-              )}
             </div>
 
             <div className="pixel-subpanel p-3 space-y-2">
               <div className="text-sm font-bold uppercase text-px-gold">
-                Temporizadores automáticos (seg)
+                Temporizadores (seg)
               </div>
               <div className="grid grid-cols-3 gap-2 text-sm">
                 <label className="block">
-                  <span className="text-sm text-px-ice">Pistas</span>
+                  <span className="text-xs text-px-ice">Pistas</span>
                   <input
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
+                    placeholder="15–120"
+                    title="Rango: 15 a 120 seg"
                     disabled={!isHost}
                     value={draftClues}
                     onFocus={() => {
@@ -504,11 +659,13 @@ export const LobbyOverlay: React.FC = () => {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-sm text-px-ice">Debate</span>
+                  <span className="text-xs text-px-ice">Debate</span>
                   <input
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
+                    placeholder="20–240"
+                    title="Rango: 20 a 240 seg"
                     disabled={!isHost}
                     value={draftDebate}
                     onFocus={() => {
@@ -533,11 +690,13 @@ export const LobbyOverlay: React.FC = () => {
                   />
                 </label>
                 <label className="block">
-                  <span className="text-sm text-px-ice">Noche</span>
+                  <span className="text-xs text-px-ice">Noche</span>
                   <input
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
+                    placeholder="15–120"
+                    title="Rango: 15 a 120 seg"
                     disabled={!isHost}
                     value={draftNight}
                     onFocus={() => {
@@ -562,9 +721,6 @@ export const LobbyOverlay: React.FC = () => {
                   />
                 </label>
               </div>
-              <p className="text-sm text-px-ice">
-                Pistas 15–120 s · Debate 20–240 s · Noche 15–120 s.
-              </p>
             </div>
           </div>
 
@@ -589,7 +745,7 @@ export const LobbyOverlay: React.FC = () => {
                   {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar sala'}
                 </button>
                 <button
-                  disabled={room.players.length < 4 || hasIncompleteCustomWord}
+                  disabled={room.players.length < 4}
                   onClick={() => void handleStartGame()}
                   className="pixel-btn flex items-center gap-2 px-5 py-2.5 bg-px-grinch text-px-ink font-pixelTitle text-sm font-bold uppercase disabled:opacity-40"
                 >
@@ -600,10 +756,20 @@ export const LobbyOverlay: React.FC = () => {
             ) : (
               <>
                 <button
-                  onClick={leaveLocal}
-                  className="pixel-btn px-3.5 py-2 bg-px-surface text-px-snow text-sm font-bold uppercase"
+                  onClick={() => {
+                    soundEngine.clayTap();
+                    if (!confirmLeave) {
+                      setConfirmLeave(true);
+                      return;
+                    }
+                    setConfirmLeave(false);
+                    leaveLocal();
+                  }}
+                  className={`pixel-btn px-3.5 py-2 text-sm font-bold uppercase ${
+                    confirmLeave ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
+                  }`}
                 >
-                  Salir
+                  {confirmLeave ? '¿Salir? Tocar de nuevo' : 'Salir'}
                 </button>
                 <span className="text-sm text-px-gold font-bold uppercase">
                   Esperando inicio del anfitrión...

@@ -142,10 +142,20 @@ function rgbToHex(r: number, g: number, b: number): string {
 function shadeHex(hex: string, factor: number): string {
   const [r, g, b] = hexToRgb(hex);
   if (factor >= 1) {
+    // 16-bit hue-shift: highlights shift slightly warmer toward sunlit cream/gold
     const t = Math.min(1, factor - 1);
-    return rgbToHex(r + (255 - r) * t, g + (255 - g) * t, b + (255 - b) * t);
+    return rgbToHex(
+      r + (255 - r) * t * 1.08,
+      g + (252 - g) * t * 1.02,
+      b + (228 - b) * t * 0.82
+    );
   }
-  return rgbToHex(r * factor, g * factor, b * factor);
+  // 16-bit hue-shift: shadows shift slightly cooler toward winter blue-violet
+  return rgbToHex(
+    r * factor * 0.94,
+    g * factor * 0.91,
+    Math.min(255, b * factor * 1.12 + 6)
+  );
 }
 
 interface SkinRamp {
@@ -438,9 +448,12 @@ function drawNewGarmentBody(
       g.rect(10, 48, 24, 2, C.snow);
     } else if (view === 'back') {
       g.rect(12, 24, 20, 4, C.snow);
-      g.rect(14, 27, 16, 7, GP.tealSh);
-      g.rect(15, 28, 14, 4, GP.teal);
-      g.rect(13, 33, 18, 2, C.snow);
+      g.rect(13, 24, 18, 2, C.white);
+      g.rect(14, 27, 16, 8, GP.tealDk);
+      g.rect(15, 28, 14, 5, GP.teal);
+      g.rect(16, 29, 12, 2, GP.tealHi);
+      g.rect(13, 34, 18, 2, C.white);
+      g.rect(14, 36, 16, 1, C.snowSh);
       g.rect(11, 39, 22, 2, GP.tealDk);
       g.rect(10, 48, 24, 2, C.snow);
     } else {
@@ -531,10 +544,17 @@ function drawNewGarmentBody(
       g.rect(31, 40, 2, 8, GP.denimSh);
       g.rect(12, 46, 20, 2, GP.denimDk);
     } else if (view === 'back') {
-      g.rect(15, 27, 3, 13, GP.denim);
-      g.rect(26, 27, 3, 13, GP.denim);
-      g.rect(17, 32, 10, 4, GP.denim);
+      // Crossed denim overall straps + golden center buckle on back
+      for (let k = 0; k < 12; k += 1) {
+        const y = 27 + k;
+        g.rect(15 + Math.floor(k * 0.9), y, 3, 2, GP.denim);
+        g.rect(26 - Math.floor(k * 0.9), y, 3, 2, GP.denim);
+      }
+      g.rect(20, 32, 4, 3, C.gold);
+      g.set(21, 32, C.goldHi);
       g.rect(11, 40, 22, 8, GP.denim);
+      g.rect(15, 42, 5, 3, GP.denimSh);
+      g.rect(24, 42, 5, 3, GP.denimSh);
       g.rect(12, 46, 20, 2, GP.denimDk);
     } else {
       g.rect(18, 27, 4, 13, GP.denim);
@@ -759,16 +779,20 @@ function drawVillagerHead(
       g.rect(ex, 16, 1, 2, C.white);
       g.set(ex + 2, 20, C.white);
     });
+    const [sr, sg, sb] = hexToRgb(skin.base);
+    const isDarkSkin = 0.299 * sr + 0.587 * sg + 0.114 * sb < 155;
+    const blushMain = isDarkSkin ? C.blushBright : C.blush;
+    const blushHi = isDarkSkin ? '#ff96b2' : C.blushSoft;
     g.set(21, 20, skin.sh);
     g.set(22, 20, skin.sh);
-    g.rect(14, 21, 3, 2, C.blush);
-    g.set(14, 21, C.blushSoft);
-    g.rect(27, 21, 3, 2, C.blush);
-    g.set(29, 21, C.blushSoft);
-    g.rect(20, 22, 4, 1, C.mouthDk);
-    g.rect(20, 23, 4, 1, C.mouthPk);
-    g.set(20, 23, C.mouthDk);
-    g.set(23, 23, C.mouthDk);
+    g.rect(14, 21, 3, 2, blushMain);
+    g.set(14, 21, blushHi);
+    g.rect(27, 21, 3, 2, blushMain);
+    g.set(29, 21, blushHi);
+    g.rect(20, 22, 4, 1, isDarkSkin ? '#3a0c1e' : C.mouthDk);
+    g.rect(20, 23, 4, 1, isDarkSkin ? '#ff829e' : C.mouthPk);
+    g.set(20, 23, isDarkSkin ? '#3a0c1e' : C.mouthDk);
+    g.set(23, 23, isDarkSkin ? '#3a0c1e' : C.mouthDk);
   } else if (view === 'right') {
     g.rect(19, 24, 6, 3, skin.sh);
     g.rect(19, 25, 5, 1, skin.dk);

@@ -101,6 +101,12 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
 
     let rafId = 0;
     let lastTime = performance.now();
+    // Reusable offscreen buffer for zero-allocation night tinting on non-spotlighted sprites (1.4)
+    const tintCanvas = document.createElement('canvas');
+    tintCanvas.width = SPRITE_W;
+    tintCanvas.height = SPRITE_H;
+    const tintCtx = tintCanvas.getContext('2d')!;
+    tintCtx.imageSmoothingEnabled = false;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -242,7 +248,37 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         const drawX = Math.round(x - SPRITE_W / 2);
         const drawY = Math.round(footY - SPRITE_H - hopOffset - (isHovered ? 2 : 0));
 
-        ctx.drawImage(sprite, drawX, drawY);
+        // 1.4 Night lighting on sprites: cool blue-night tint unless under the active spotlight
+        const isSpotlightTarget = isNight && focusId === player.id;
+        if (isNight && !isSpotlightTarget) {
+          tintCtx.globalCompositeOperation = 'source-over';
+          tintCtx.clearRect(0, 0, SPRITE_W, SPRITE_H);
+          tintCtx.drawImage(sprite, 0, 0);
+          tintCtx.globalCompositeOperation = 'source-atop';
+          tintCtx.fillStyle = 'rgba(22, 42, 92, 0.40)';
+          tintCtx.fillRect(0, 0, SPRITE_W, SPRITE_H);
+          ctx.drawImage(tintCanvas, drawX, drawY);
+        } else {
+          ctx.drawImage(sprite, drawX, drawY);
+        }
+
+        // 1.5 Natural asynchronous idle eye-blink on front-facing alive villagers
+        if (
+          player.alive &&
+          effectiveFacing === 'front' &&
+          !roleOverlay &&
+          hopProgress <= 0.1 &&
+          ((timeSec + idx * 1.37) % 4.2) > 4.04
+        ) {
+          const bobOffset = frame === 1 ? -1 : 0;
+          const eyeTopY = drawY + 16 + bobOffset;
+          ctx.fillStyle = isNight && !isSpotlightTarget ? '#6e7ca2' : player.avatar.skinTone;
+          ctx.fillRect(drawX + 16, eyeTopY, 3, 5);
+          ctx.fillRect(drawX + 25, eyeTopY, 3, 5);
+          ctx.fillStyle = '#140920';
+          ctx.fillRect(drawX + 16, eyeTopY + 3, 3, 1);
+          ctx.fillRect(drawX + 25, eyeTopY + 3, 3, 1);
+        }
         hitboxes.push({ id: player.id, x: drawX, y: drawY, w: SPRITE_W, h: SPRITE_H });
 
         if (player.name) {
@@ -428,6 +464,12 @@ export const RoleSpotlight2D: React.FC<{
 
     let rafId = 0;
     let lastTime = performance.now();
+    // Reusable offscreen buffer for zero-allocation night tinting on non-spotlighted sprites (1.4)
+    const tintCanvas = document.createElement('canvas');
+    tintCanvas.width = SPRITE_W;
+    tintCanvas.height = SPRITE_H;
+    const tintCtx = tintCanvas.getContext('2d')!;
+    tintCtx.imageSmoothingEnabled = false;
 
     const syncSize = () => {
       const rect = canvas.getBoundingClientRect();

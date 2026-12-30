@@ -267,10 +267,18 @@ export function addPlayerToRoom(
   if (!cleanName) {
     return { error: 'Ingresa un nombre válido.' };
   }
-  const nameTaken = room.players.some(
+  const existingByName = room.players.find(
     (p) => p.name.toLowerCase() === cleanName.toLowerCase()
   );
-  if (nameTaken) {
+  if (existingByName) {
+    if (!existingByName.connected) {
+      // Allow reclaiming an offline player slot in LOBBY (e.g., switched browser/device)
+      existingByName.connected = true;
+      existingByName.socketId = socketId;
+      existingByName.reconnectToken = createToken();
+      room.lastActivityAt = Date.now();
+      return { player: existingByName };
+    }
     return { error: 'Ese nombre ya está en uso en esta sala.' };
   }
 
@@ -362,6 +370,26 @@ export function kickPlayerFromLobby(
   const [removed] = room.players.splice(idx, 1);
   room.lastActivityAt = Date.now();
   return { ok: true, kickedSocketId: removed.socketId };
+}
+
+export function leaveRoomInLobby(
+  room: InternalRoom,
+  playerId: string
+): { ok: boolean; error?: string } {
+  if (room.phase !== 'LOBBY') {
+    return { ok: false, error: 'No puedes abandonar la sala una vez iniciada la partida.' };
+  }
+  const idx = room.players.findIndex((p) => p.id === playerId);
+  if (idx < 0) {
+    return { ok: false, error: 'Participante no encontrado.' };
+  }
+  const [removed] = room.players.splice(idx, 1);
+  if (removed.isHost) {
+    const nextHost = room.players.find((p) => p.connected) || room.players[0];
+    if (nextHost) nextHost.isHost = true;
+  }
+  room.lastActivityAt = Date.now();
+  return { ok: true };
 }
 
 export function transferHostIfNeeded(room: InternalRoom): boolean {

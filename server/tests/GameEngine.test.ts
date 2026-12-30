@@ -6,6 +6,7 @@ import {
   createInternalRoom,
   evaluateEarlyAdvance,
   kickPlayerFromLobby,
+  leaveRoomInLobby,
   resetToLobby,
   resolveNight,
   sendSpectatorEmoji,
@@ -452,5 +453,28 @@ describe('GameEngine & Sanitizer', () => {
 
     expect(c.id).toBeTruthy();
     expect(d.id).toBeTruthy();
+  });
+
+  it('reclaims offline lobby slot by name and frees nickname cleanly on leaveRoomInLobby', () => {
+    const { room } = createInternalRoom('REC01', 'Ana', 's1');
+    const b = addPlayerToRoom(room, 'Bruno', 's2').player!;
+
+    // Connected duplicate is rejected
+    expect(addPlayerToRoom(room, 'Bruno', 's3').error).toContain('en uso');
+
+    // Offline duplicate reclaims the exact slot with a fresh token
+    const oldToken = b.reconnectToken;
+    b.connected = false;
+    const reclaimed = addPlayerToRoom(room, 'bruno', 's4');
+    expect(reclaimed.player?.id).toBe(b.id);
+    expect(reclaimed.player?.connected).toBe(true);
+    expect(reclaimed.player?.reconnectToken).not.toBe(oldToken);
+
+    // Leaving in lobby removes player and frees nickname
+    expect(leaveRoomInLobby(room, b.id).ok).toBe(true);
+    expect(room.players).toHaveLength(1);
+    const rejoined = addPlayerToRoom(room, 'Bruno', 's5');
+    expect(rejoined.player).toBeTruthy();
+    expect(rejoined.player?.id).not.toBe(b.id);
   });
 });

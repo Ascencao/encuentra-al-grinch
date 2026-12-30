@@ -428,7 +428,8 @@ export function getRoundedWinterTreeCanvas(
   sp.ellipse(cx + 14 * s * rxMul, 32 * s, 6.8 * s * rxMul, 2.8 * s, '#d4e8fc');
   sp.rect(cx - Math.round(8 * s * rxMul), Math.round(13 * s), Math.round(16 * s * rxMul), Math.max(1, Math.round(2 * s)), '#b0cef0');
 
-  sp.outline('#0e071a');
+  // Soft winter slate-blue selout so perimeter trees separate cleanly from playable characters
+  sp.outline('#1b2d47');
   const canvas = sp.toCanvas();
   roundTreeCache.set(key, canvas);
   return canvas;
@@ -511,7 +512,7 @@ function getWinterBushCanvas(variant: BushVariant): HTMLCanvasElement {
     sp.rect(5, 9, 5, 2, '#ecf8ff');
     sp.rect(19, 9, 4, 2, '#d4e8fc');
     sp.rect(8, 10, 11, 1, '#9ec0ea');
-    sp.outline('#0e071a');
+    sp.outline('#1b2d47');
     const c = sp.toCanvas();
     bushCache.set(variant, c);
     return c;
@@ -536,7 +537,7 @@ function getWinterBushCanvas(variant: BushVariant): HTMLCanvasElement {
       sp.rect(bx, by, 2, 2, '#e0223a');
       sp.set(bx, by, '#ff606c');
     });
-    sp.outline('#0e071a');
+    sp.outline('#1b2d47');
     const c = sp.toCanvas();
     bushCache.set(variant, c);
     return c;
@@ -557,7 +558,7 @@ function getWinterBushCanvas(variant: BushVariant): HTMLCanvasElement {
         sp.set(bx + 1, by, '#ff606c');
       });
     }
-    sp.outline('#0e071a');
+    sp.outline('#1b2d47');
     const c = sp.toCanvas();
     bushCache.set(variant, c);
     return c;
@@ -578,7 +579,7 @@ function getWinterBushCanvas(variant: BushVariant): HTMLCanvasElement {
       sp.set(bx + 1, by, '#ff606c');
       sp.set(bx, by + 1, '#941226');
     });
-    sp.outline('#0e071a');
+    sp.outline('#1b2d47');
     const c = sp.toCanvas();
     bushCache.set(variant, c);
     return c;
@@ -591,7 +592,7 @@ function getWinterBushCanvas(variant: BushVariant): HTMLCanvasElement {
   sp.ellipse(10, 6.2, 4.4, 1.8, '#ffffff');
   sp.rect(6, 7, 8, 1, '#d4e8fc');
   sp.rect(7, 8, 6, 1, '#9ec0ea');
-  sp.outline('#0e071a');
+  sp.outline('#1b2d47');
   const c = sp.toCanvas();
   bushCache.set(variant, c);
   return c;
@@ -1090,11 +1091,12 @@ export function getCircularPlazaBackdropCanvas(
     }
   }
 
-  // Smooth snowy OVAL courtyard interior
+  // Smooth snowy OVAL courtyard interior with Bayer 2x2 dithered transitions (no harsh banding)
   fillPixelEllipse(ctx, centerX, centerY, plazaRx - 27, plazaRy - 13, '#0e071a');
   fillPixelEllipse(ctx, centerX, centerY, plazaRx - 29, plazaRy - 14, snowSh);
-  fillPixelEllipse(ctx, centerX, centerY, plazaRx - 34, plazaRy - 16, snowBase);
-  fillDitherEllipse(ctx, centerX, centerY - 1, plazaRx - 58, plazaRy - 24, snowHi);
+  fillDitherEllipse(ctx, centerX, centerY, plazaRx - 32, plazaRy - 15, snowBase);
+  fillDitherEllipse(ctx, centerX, centerY - 1, plazaRx - 54, plazaRy - 23, snowHi);
+  fillDitherEllipse(ctx, centerX, centerY - 2, plazaRx - 86, plazaRy - 36, snowTop);
 
   // Dead-center 3/4 Perspective OVAL Cobblestone Medallion where the central tree is planted!
   const medRx = Math.min(62, Math.max(48, Math.round(plazaRx * 0.22)));

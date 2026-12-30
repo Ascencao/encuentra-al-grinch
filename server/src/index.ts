@@ -16,6 +16,7 @@ import {
   advancePhase,
   evaluateEarlyAdvance,
   kickPlayerFromLobby,
+  leaveRoomInLobby,
   resetToLobby,
   sendSpectatorEmoji,
   startGame,
@@ -222,6 +223,32 @@ io.on('connection', (socket) => {
       ack?.({ ok: res.ok, error: res.error });
     }
   );
+
+  socket.on('room:leave', (ack?: (res: { ok: boolean; error?: string }) => void) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta) {
+      ack?.({ ok: true });
+      return;
+    }
+    const room = store.getRoom(meta.roomCode);
+    if (!room) {
+      socketMeta.delete(socket.id);
+      ack?.({ ok: true });
+      return;
+    }
+
+    const res = leaveRoomInLobby(room, meta.playerId);
+    if (res.ok) {
+      socket.leave(room.code);
+      socketMeta.delete(socket.id);
+      if (room.players.length === 0) {
+        store.deleteRoom(room.code);
+      } else {
+        broadcastRoomState(room.code);
+      }
+    }
+    ack?.(res);
+  });
 
   socket.on('game:start', (ack?: (res: { ok: boolean; error?: string }) => void) => {
     const meta = socketMeta.get(socket.id);
@@ -486,8 +513,11 @@ if (clientDistDir) {
       }
     })
   );
-  app.get('*', (_req, res) => {
+  app.get('*', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (req.path !== '/' && req.path !== '/index.html') {
+      res.status(404);
+    }
     res.sendFile(path.join(clientDistDir, 'index.html'));
   });
 }

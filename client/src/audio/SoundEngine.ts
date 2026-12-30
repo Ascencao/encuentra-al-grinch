@@ -17,6 +17,10 @@ class SoundEngine {
     return this.ctx;
   }
 
+  unlock(): void {
+    this.ensureContext();
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted;
   }
@@ -110,6 +114,12 @@ class SoundEngine {
     this.playTone(420, 780, 0.09, 'triangle', 0.085);
   }
 
+  /** Soft two-note notification ping for unread chat messages */
+  chatPing(): void {
+    this.playTone(660, 720, 0.08, 'triangle', 0.065);
+    this.playTone(880, 920, 0.1, 'sine', 0.06, 0.075);
+  }
+
   /** Victory fanfare */
   victoryFanfare(isGrinch: boolean): void {
     if (isGrinch) {
@@ -123,3 +133,14 @@ class SoundEngine {
 }
 
 export const soundEngine = new SoundEngine();
+
+// Unlock Web Audio on first user touch/pointer gesture (required by iOS Safari)
+if (typeof window !== 'undefined') {
+  const unlockAudio = () => {
+    soundEngine.unlock();
+    window.removeEventListener('touchstart', unlockAudio);
+    window.removeEventListener('pointerdown', unlockAudio);
+  };
+  window.addEventListener('touchstart', unlockAudio, { passive: true });
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+}

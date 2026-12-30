@@ -101,15 +101,15 @@ export const ROLE_STORYTELLING: Record<Role, RoleStoryContent> = {
     steps: [
       {
         heading: 'Identidad',
-        body: 'Infiltrado en el Polo Norte. Debes arruinar la Navidad sin ser descubierto.'
+        body: 'Te infiltraste en la plaza. Arruina la Navidad sin ser descubierto.'
       },
       {
         heading: 'Poder',
-        body: 'Cada noche atacas a un jugador. Si hay palabra secreta, solo ves la categoría: puedes decirla en el debate o adivinarla de noche.'
+        body: 'Atacas a un jugador cada noche. Puedes adivinar la palabra en debate o noche.'
       },
       {
         heading: 'Riesgo',
-        body: 'Pierdes si Santa te señala o si fallas al adivinar la palabra secreta. Ganas si eliminas a Santa, aciertas la palabra o quedas uno contra uno.'
+        body: 'Pierdes si Santa te descubre o si fallas la palabra. Ganas eliminando a Santa o acertándola.'
       }
     ]
   },
@@ -121,15 +121,15 @@ export const ROLE_STORYTELLING: Record<Role, RoleStoryContent> = {
     steps: [
       {
         heading: 'Identidad',
-        body: 'Lideras la búsqueda del Grinch. Solo tú puedes atraparlo.'
+        body: 'Lideras la aldea. Solo tú puedes atrapar al Grinch.'
       },
       {
         heading: 'Poder',
-        body: 'Analiza las pistas y el debate. Cada noche investigas a un sospechoso: si es el Grinch, ganan al instante.'
+        body: 'Investigas a un sospechoso cada noche. Si es el Grinch, ganan al instante.'
       },
       {
         heading: 'Riesgo',
-        body: 'Mantén tu rol oculto. Si el Grinch te elimina y el Duende no te salva, pierdes de inmediato.'
+        body: 'Oculta tu rol. Si el Grinch te elimina sin escudo del Duende, pierden.'
       }
     ]
   },
@@ -141,15 +141,15 @@ export const ROLE_STORYTELLING: Record<Role, RoleStoryContent> = {
     steps: [
       {
         heading: 'Identidad',
-        body: 'Proteges en secreto a los habitantes del Polo Norte.'
+        body: 'Proteges en secreto a los habitantes de la plaza.'
       },
       {
         heading: 'Poder',
-        body: 'Cada noche salvas a un jugador del ataque del Grinch. Puedes salvarte a ti mismo, pero nunca dos noches seguidas.'
+        body: 'Bloqueas un ataque cada noche. No puedes protegerte dos noches seguidas.'
       },
       {
         heading: 'Riesgo',
-        body: 'Si el Grinch te elimina, la aldea queda sin protección el resto de la partida.'
+        body: 'Si el Grinch te elimina, la aldea queda sin protección.'
       }
     ]
   },
@@ -161,15 +161,15 @@ export const ROLE_STORYTELLING: Record<Role, RoleStoryContent> = {
     steps: [
       {
         heading: 'Identidad',
-        body: 'Formas el equipo del Polo Norte y ayudas a detectar al infiltrado.'
+        body: 'Ayudas a Santa a detectar al infiltrado.'
       },
       {
         heading: 'Poder',
-        body: 'Conoces la palabra secreta. Da pistas precisas sin revelarla y debate para guiar a Santa.'
+        body: 'Da pistas claras sin revelar la palabra y debate para guiar a Santa.'
       },
       {
         heading: 'Riesgo',
-        body: 'El Grinch puede atacarte de noche. Si sales del juego, pasas a modo espectador con chat privado de eliminados.'
+        body: 'El Grinch puede eliminarte de noche y pasas al chat privado de eliminados.'
       }
     ]
   }
