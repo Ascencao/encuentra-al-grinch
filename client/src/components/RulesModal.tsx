@@ -26,6 +26,20 @@ const DEMO_TRAITS_BY_ROLE: Record<Role, AvatarTraits> = {
     neckWear: 'bufanda_rayas',
     neckLabel: 'bufanda a rayas'
   },
+  ELFO_OSCURO: {
+    skinTone: '#d6c4dc',
+    bodyColor: '#6b2fb3',
+    hairStyle: 'p2_despeinado',
+    hairLabel: 'cabello corto despeinado',
+    hairColor: 'castano_oscuro',
+    hairColorLabel: 'castaño oscuro',
+    headAccessory: 'gorro_verde',
+    headLabel: 'gorro oscuro',
+    faceFeature: 'lentes_negros',
+    faceLabel: 'lentes negros',
+    neckWear: 'sueter_azul',
+    neckLabel: 'suéter oscuro'
+  },
   SANTA: {
     skinTone: '#f1c7a5',
     bodyColor: '#b93838',
@@ -74,6 +88,7 @@ type FolderTab = Role | 'RONDAS';
 
 const FOLDER_TABS: Array<{ id: FolderTab; label: string; bg: string; dark: string }> = [
   { id: 'GRINCH', label: 'Grinch', bg: '#7ae88e', dark: '#1e6e36' },
+  { id: 'ELFO_OSCURO', label: 'Elfo Oscuro', bg: '#c9a0ff', dark: '#4a1b80' },
   { id: 'SANTA', label: 'Santa', bg: '#ff8a96', dark: '#9e1c2e' },
   { id: 'DUENDE', label: 'Duende', bg: '#76e8dc', dark: '#156b64' },
   { id: 'RENO', label: 'Reno', bg: '#f5b878', dark: '#8a4c16' },
@@ -84,27 +99,27 @@ const FLOW_BLOCKS = [
   {
     icon: Sparkles,
     title: '1. Roles secretos',
-    desc: 'Cada jugador recibe un rol oculto: 1 Grinch, 1 Santa, 1 Duende y Renos.'
+    desc: 'Cada jugador recibe un rol oculto: 1 Grinch, 1 Santa, 1 Duende y Renos. Con 9 a 20 jugadores se suma el Elfo Oscuro como secuaz del Grinch.'
   },
   {
     icon: Sun,
-    title: '2. Pistas y debate',
-    desc: 'Renos, Duende y Santa ven la palabra secreta. El Grinch solo ve la categoría y puede decir la palabra exacta en el chat del debate para ganar.'
+    title: '2. Pistas, debate y sospecha',
+    desc: 'El Polo Norte ve la palabra secreta; el bando del Grinch solo ve la categoría. En debate votan una marca de sospecha no letal para guiar a Santa (en empate nadie recibe marca).'
   },
   {
     icon: Moon,
     title: '3. Noche',
-    desc: 'El Grinch ataca, el Duende protege (sin repetirse a sí mismo dos noches seguidas) y Santa investiga. El Grinch puede adivinar la palabra aquí, pero si falla pierde al instante.'
+    desc: 'El Grinch ataca (el Elfo Oscuro ataca en noches pares con 9–12 jug. o todas con 13–20), el Duende protege sin repetirse dos noches seguidas y Santa investiga. El Grinch puede usar el botón Adivinar palabra en debate o noche bajo riesgo total.'
   },
   {
     icon: Shield,
     title: '4. Amanecer',
-    desc: 'Se animan los hechos de la noche con nicknames. Quien sale pasa a modo espectador con chat privado de eliminados.'
+    desc: 'Se animan los hechos de la noche sin revelar a quién protegió el Duende. Si Santa investiga al Elfo Oscuro, este queda capturado.'
   },
   {
     icon: Trophy,
     title: '5. Victoria',
-    desc: 'Polo Norte gana si Santa atrapa al Grinch o si el Grinch falla la palabra. El Grinch gana si elimina a Santa, acierta la palabra o queda uno contra uno.'
+    desc: 'Polo Norte gana si Santa atrapa al Grinch, si el Grinch falla la palabra o si pasa 2 noches seguidas sin atacar. El Grinch gana si elimina a Santa, acierta la palabra o iguala a la aldea.'
   }
 ];
 

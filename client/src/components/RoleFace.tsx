@@ -4,6 +4,7 @@ import { getCharacterSprite2D } from '../scene/pixelArt2D';
 
 export const ROLE_THEME: Record<Role, { bg: string; bgDark: string; border: string; label: string }> = {
   GRINCH: { bg: '#2a9a52', bgDark: '#14452a', border: '#56d476', label: 'Grinch' },
+  ELFO_OSCURO: { bg: '#6b2fb3', bgDark: '#2c114d', border: '#b87cff', label: 'Elfo Oscuro' },
   SANTA: { bg: '#c92a3e', bgDark: '#5a1424', border: '#ff5466', label: 'Santa' },
   DUENDE: { bg: '#1f9a90', bgDark: '#0e4440', border: '#3df2e6', label: 'Duende' },
   RENO: { bg: '#b8742e', bgDark: '#4e2e12', border: '#f0a860', label: 'Reno' }
@@ -30,6 +31,7 @@ const faceCache = new Map<Role, HTMLCanvasElement>();
 
 const ROLE_CROP_Y: Record<Role, number> = {
   GRINCH: 3,
+  ELFO_OSCURO: 2,
   SANTA: 5,
   DUENDE: 2,
   RENO: 2
@@ -86,14 +88,17 @@ export const RoleResultGrid: React.FC<{
   className?: string;
 }> = ({ players, className = '' }) => {
   const byRole = (role: Role) => players.filter((p) => (p.revealedRole || 'RENO') === role);
-  const specials: Role[] = ['GRINCH', 'SANTA', 'DUENDE'];
+  const hasElfoOscuro = byRole('ELFO_OSCURO').length > 0;
+  const specials: Role[] = hasElfoOscuro
+    ? ['GRINCH', 'ELFO_OSCURO', 'SANTA', 'DUENDE']
+    : ['GRINCH', 'SANTA', 'DUENDE'];
   const renos = byRole('RENO');
   const renoTheme = ROLE_THEME.RENO;
 
   return (
     <div className={`space-y-2 ${className}`}>
-      {/* Fixed order: 1) Grinch, 2) Santa, 3) Duende */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      {/* Fixed order: Grinch, (Elfo Oscuro if 9-20 players), Santa, Duende */}
+      <div className={`grid grid-cols-1 ${hasElfoOscuro ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'} gap-2`}>
         {specials.map((role) => {
           const list = byRole(role);
           const theme = ROLE_THEME[role];

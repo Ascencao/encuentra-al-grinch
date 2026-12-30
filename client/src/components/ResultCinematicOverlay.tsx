@@ -20,6 +20,7 @@ type SceneKind =
   | 'DUENDE_PATROL'
   | 'DUENDE_IDLE'
   | 'SANTA_FOUND'
+  | 'SANTA_CAPTURED_ELFO'
   | 'SANTA_MISS'
   | 'SANTA_IDLE'
   | 'WIN_SANTA_FOUND'
@@ -59,45 +60,50 @@ function buildMorningBeats(room: SanitizedRoomState): CinematicBeat[] {
   const beats: CinematicBeat[] = [];
 
   if (report.attackOutcome === 'HIT') {
+    const doubleKill = report.eliminatedPlayerNames.length >= 2;
     beats.push({
       kind: 'GRINCH_HIT',
-      caption: `El Grinch atacó a ${report.attackedPlayerName || 'un jugador'}. Queda fuera.`,
+      caption: doubleKill
+        ? `Ataque doble en la plaza. ${report.eliminatedPlayerNames.join(' y ')} quedan fuera.`
+        : `El Grinch atacó a ${report.eliminatedPlayerName || 'un jugador'}. Queda fuera.`,
       accent: '#4cd964',
       targetAvatar: targetPlayer?.avatar || FALLBACK_AVATAR
     });
-  } else if (report.attackOutcome === 'SAVED') {
+    if (report.wasSavedByDuende) {
+      beats.push({
+        kind: 'DUENDE_SAVED',
+        caption: 'El Duende bloqueó un segundo ataque esta noche.',
+        accent: '#2ec4b6'
+      });
+    }
+  } else if (report.attackOutcome === 'SAVED' || report.attackOutcome === 'SAVED_SELF') {
     beats.push({
       kind: 'DUENDE_SAVED',
-      caption: `El Grinch atacó a ${report.attackedPlayerName || 'un jugador'}, pero el Duende lo salvó.`,
-      accent: '#2ec4b6',
-      targetAvatar: targetPlayer?.avatar || FALLBACK_AVATAR
-    });
-  } else if (report.attackOutcome === 'SAVED_SELF') {
-    beats.push({
-      kind: 'DUENDE_SAVED_SELF',
-      caption: 'El Grinch atacó al Duende, pero él mismo se protegió.',
+      caption: 'Hubo un ataque esta noche, pero el Duende lo bloqueó. Nadie quedó fuera.',
       accent: '#2ec4b6'
     });
   } else {
     beats.push({
       kind: 'QUIET_NIGHT',
-      caption: 'El Grinch no atacó a nadie.',
+      caption: 'Noche tranquila. El Grinch no atacó.',
       accent: '#8db2e6'
     });
   }
 
-  if (report.duendeOutcome === 'PROTECTED_OTHER') {
-    beats.push({
-      kind: 'DUENDE_PATROL',
-      caption: `El Duende protegió a ${report.protectedPlayerName || 'un jugador'}. Nadie lo atacó.`,
-      accent: '#2ec4b6'
-    });
-  } else if (report.duendeOutcome === 'IDLE') {
-    beats.push({
-      kind: 'DUENDE_IDLE',
-      caption: 'El Duende no protegió a nadie esta noche.',
-      accent: '#8db2e6'
-    });
+  if (!report.wasSavedByDuende) {
+    if (report.duendeOutcome === 'PROTECTED_OTHER') {
+      beats.push({
+        kind: 'DUENDE_PATROL',
+        caption: 'El Duende vigiló la plaza en silencio.',
+        accent: '#2ec4b6'
+      });
+    } else if (report.duendeOutcome === 'IDLE') {
+      beats.push({
+        kind: 'DUENDE_IDLE',
+        caption: 'El Duende no protegió a nadie esta noche.',
+        accent: '#8db2e6'
+      });
+    }
   }
 
   if (report.santaOutcome === 'FOUND') {
@@ -107,6 +113,14 @@ function buildMorningBeats(room: SanitizedRoomState): CinematicBeat[] {
         ? `Santa descubrió al Grinch (${report.foundGrinchName}).`
         : 'Santa descubrió al Grinch.',
       accent: '#e83b4a'
+    });
+  } else if (report.santaOutcome === 'CAPTURED_ELFO') {
+    beats.push({
+      kind: 'SANTA_CAPTURED_ELFO',
+      caption: report.capturedElfoName
+        ? `Santa descubrió y capturó al Elfo Oscuro: ${report.capturedElfoName}. El Grinch sigue libre.`
+        : 'Santa capturó al Elfo Oscuro. El Grinch sigue libre.',
+      accent: '#b87cff'
     });
   } else if (report.santaOutcome === 'MISS') {
     beats.push({
@@ -142,14 +156,14 @@ function buildGameOverBeat(room: SanitizedRoomState): CinematicBeat {
       accent: '#4cd964'
     };
   }
-  if (cause === 'GRINCH_SAID_WORD' || cause === 'GRINCH_GUESSED_WORD') {
+  if (cause === 'GRINCH_GUESSED_WORD') {
     return {
       kind: 'WIN_GRINCH_WORD',
       caption: `Gana el Grinch.${reasonSuffix}`,
       accent: '#4cd964'
     };
   }
-  if (cause === 'GRINCH_WRONG_GUESS') {
+  if (cause === 'GRINCH_WRONG_GUESS' || cause === 'GRINCH_INACTIVE') {
     return {
       kind: 'WIN_GRINCH_WRONG',
       caption: `Gana el Polo Norte.${reasonSuffix}`,
@@ -630,8 +644,8 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
 
       ctx.imageSmoothingEnabled = false;
 
-      // SANTA_FOUND uses gray cobblestone prison wall (no snowy background)
-      if (beat.kind === 'SANTA_FOUND') {
+      // SANTA_FOUND and SANTA_CAPTURED_ELFO use gray cobblestone prison wall
+      if (beat.kind === 'SANTA_FOUND' || beat.kind === 'SANTA_CAPTURED_ELFO') {
         drawPrisonWallBackdrop2D(ctx, W, H);
       } else {
         drawSnowySpotlightBackdrop2D(ctx, W, H);
@@ -693,6 +707,17 @@ const PixelCinematicStage: React.FC<{ beat: CinematicBeat }> = ({ beat }) => {
           p.sRect(17, 23, 10, 4, '#58ce52');
           const snoreOpen = Math.sin(t * 1.9) > 0.2;
           p.sRect(21, 24, 2, snoreOpen ? 2 : 1, '#1a622c');
+          break;
+        }
+        case 'SANTA_CAPTURED_ELFO': {
+          for (let s = 0; s < 14; s += 1) {
+            const hw = 34 + s * 6;
+            ctx.fillStyle = 'rgba(184, 124, 255, 0.10)';
+            ctx.fillRect(W / 2 - hw, s * 10, hw * 2, 10);
+          }
+          const quiver = Math.round(Math.sin(t * 14) * 0.6);
+          drawCloseUpPortrait('ELFO_OSCURO', FALLBACK_AVATAR, W / 2 + quiver, 24, 3, 'front');
+          drawPrisonBars();
           break;
         }
         case 'SANTA_FOUND': {

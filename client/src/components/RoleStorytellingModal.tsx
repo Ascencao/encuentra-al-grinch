@@ -15,6 +15,7 @@ interface RoleStorytellingModalProps {
 
 const ROLE_PAPER_THEME: Record<Role, { bg: string; dark: string }> = {
   GRINCH: { bg: '#7ae88e', dark: '#1e6e36' },
+  ELFO_OSCURO: { bg: '#c9a0ff', dark: '#4a1b80' },
   SANTA: { bg: '#ff8a96', dark: '#9e1c2e' },
   DUENDE: { bg: '#76e8dc', dark: '#156b64' },
   RENO: { bg: '#f5b878', dark: '#8a4c16' }
@@ -100,7 +101,21 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                 />
               </div>
 
-              {/* Secret word (non-Grinch) / category (Grinch only) note */}
+              {/* Secret word (Polo Norte) / category (Grinch & Elfo Oscuro) + ally badge */}
+              {room.me.allyName && (
+                <div className="p-2.5 bg-[#ead8ff] border-2 border-[#2a1828] text-sm text-[#1c1228]">
+                  {role === 'ELFO_OSCURO' ? (
+                    <span>
+                      Tu líder (Grinch): <strong className="text-[#4a1b80]">{room.me.allyName}</strong>
+                    </span>
+                  ) : (
+                    <span>
+                      Tu secuaz (Elfo Oscuro): <strong className="text-[#4a1b80]">{room.me.allyName}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+
               {room.settings.secretWordEnabled && (room.me.secretWord || room.me.secretCategory) && (
                 <div className="p-2.5 bg-[#fff2b2] border-2 border-[#2a1828] text-sm text-[#1c1228]">
                   {room.me.secretWord ? (
@@ -114,7 +129,9 @@ export const RoleStorytellingModal: React.FC<RoleStorytellingModalProps> = ({
                         Categoría: <strong>{room.me.secretCategory}</strong>
                       </div>
                       <div className="mt-0.5 font-medium text-[#1e6e36]">
-                        Solo ves la categoría. Adivina de noche o dila en el debate.
+                        {role === 'ELFO_OSCURO'
+                          ? 'Solo ves la categoría. Apoya al Grinch sin ser descubierto.'
+                          : 'Solo ves la categoría. Usa el botón Adivinar palabra en debate o noche.'}
                       </div>
                     </>
                   )}

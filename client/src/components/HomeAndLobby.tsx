@@ -13,23 +13,25 @@ import {
   VolumeX,
   X
 } from 'lucide-react';
-import { Role } from '../../../shared/types';
+import { Role, TimerPresetKey } from '../../../shared/types';
+import { detectTimerPreset, TIMER_PRESETS } from '../../../shared/catalog';
 import { useGameStore } from '../store/useGameStore';
 import { soundEngine } from '../audio/SoundEngine';
 import { RoleFace, ROLE_THEME } from './RoleFace';
 
 const QUICK_ROLES: Array<{ role: Role; action: string }> = [
   { role: 'GRINCH', action: 'Ataca de noche o adivina la palabra.' },
+  { role: 'ELFO_OSCURO', action: 'Secuaz (9–20 jug.). Ataca en noches pares o todas.' },
   { role: 'SANTA', action: 'Investiga de noche y atrapa al Grinch.' },
   { role: 'DUENDE', action: 'Protege a 1 jugador cada noche.' },
-  { role: 'RENO', action: 'Da pistas y debate para guiar a Santa.' }
+  { role: 'RENO', action: 'Da pistas, vota sospecha y guía a Santa.' }
 ];
 
 const QUICK_STEPS = ['1. Pista', '2. Debate', '3. Noche', '4. Amanecer'];
 
 const QuickSummaryContent: React.FC = () => (
   <div className="space-y-2">
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
       {QUICK_ROLES.map((item) => {
         const theme = ROLE_THEME[item.role];
         return (
@@ -320,6 +322,7 @@ export const LobbyOverlay: React.FC = () => {
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [startingGame, setStartingGame] = useState(false);
 
   React.useEffect(() => {
     if (!confirmClose) return;
@@ -404,23 +407,29 @@ export const LobbyOverlay: React.FC = () => {
     Boolean(draftCategory.trim()) !== Boolean(draftWord.trim());
 
   const handleStartGame = async () => {
+    if (startingGame) return;
     if (hasIncompleteCustomWord) {
       setError('Completa categoría y palabra clave, o deja ambos campos vacíos para usar una aleatoria.');
       return;
     }
-    setError(null);
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    const nextClues = clampNum(draftClues, room.settings.cluesSeconds, 15, 120);
-    const nextDebate = clampNum(draftDebate, room.settings.debateSeconds, 20, 240);
-    const nextNight = clampNum(draftNight, room.settings.nightSeconds, 15, 120);
-    await updateSettings({
-      customCategory: draftCategory.trim(),
-      customWord: draftWord.trim(),
-      cluesSeconds: nextClues,
-      debateSeconds: nextDebate,
-      nightSeconds: nextNight
-    });
-    await startGame();
+    setStartingGame(true);
+    try {
+      setError(null);
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+      const nextClues = clampNum(draftClues, room.settings.cluesSeconds, 15, 120);
+      const nextDebate = clampNum(draftDebate, room.settings.debateSeconds, 20, 240);
+      const nextNight = clampNum(draftNight, room.settings.nightSeconds, 15, 120);
+      await updateSettings({
+        customCategory: draftCategory.trim(),
+        customWord: draftWord.trim(),
+        cluesSeconds: nextClues,
+        debateSeconds: nextDebate,
+        nightSeconds: nextNight
+      });
+      await startGame();
+    } finally {
+      setStartingGame(false);
+    }
   };
 
   const shareUrl = `${window.location.origin}/?sala=${room.code}`;
@@ -623,8 +632,39 @@ export const LobbyOverlay: React.FC = () => {
             </div>
 
             <div className="pixel-subpanel p-3 space-y-2">
-              <div className="text-sm font-bold uppercase text-px-gold">
-                Temporizadores (seg)
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold uppercase text-px-gold">
+                  Ritmo y tiempos (seg)
+                </span>
+                {detectTimerPreset(room.settings) === 'custom' && (
+                  <span className="pixel-tag px-1.5 py-0.5 text-[10px] font-bold uppercase text-px-ice">
+                    Personalizada
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['fast', 'standard', 'relaxed'] as Array<Exclude<TimerPresetKey, 'custom'>>).map(
+                  (presetKey) => {
+                    const active = detectTimerPreset(room.settings) === presetKey;
+                    const preset = TIMER_PRESETS[presetKey];
+                    return (
+                      <button
+                        key={presetKey}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => {
+                          soundEngine.stepSwipe();
+                          void updateSettings(preset.values);
+                        }}
+                        className={`pixel-btn px-2 py-1 text-xs font-bold uppercase disabled:opacity-60 ${
+                          active ? 'bg-px-gold text-px-ink' : 'bg-px-surface text-px-snow'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  }
+                )}
               </div>
               <div className="grid grid-cols-3 gap-2 text-sm">
                 <label className="block">
@@ -745,12 +785,12 @@ export const LobbyOverlay: React.FC = () => {
                   {confirmClose ? '¿Seguro? Tocar de nuevo' : 'Cerrar y borrar sala'}
                 </button>
                 <button
-                  disabled={room.players.length < 4}
+                  disabled={startingGame || room.players.length < 4}
                   onClick={() => void handleStartGame()}
                   className="pixel-btn flex items-center gap-2 px-5 py-2.5 bg-px-grinch text-px-ink font-pixelTitle text-sm font-bold uppercase disabled:opacity-40"
                 >
                   <Play className="w-4 h-4" />
-                  Iniciar partida ({room.players.length})
+                  {startingGame ? 'Iniciando...' : `Iniciar partida (${room.players.length})`}
                 </button>
               </>
             ) : (

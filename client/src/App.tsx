@@ -78,8 +78,7 @@ const HOME_PREVIEW_PLAYERS: PublicPlayer[] = PREVIEW_TRAITS.map((avatar, idx) =>
   hasSubmittedClue: false,
   hasSubmittedNightAction: false,
   readyForNextPhase: false,
-  eliminatedRound: null,
-  spectatorEmojiUsedThisRound: false
+  eliminatedRound: null
 }));
 
 const GameApp: React.FC = () => {
@@ -113,6 +112,8 @@ const GameApp: React.FC = () => {
   const mePlayer = room?.players.find((p) => p.id === room.me.playerId) || null;
   const highlightedId =
     room?.phase === 'MORNING_NARRATION' ? room.morningReport?.eliminatedPlayerId || null : null;
+  const suspectedId =
+    room?.phase === 'NIGHT_ACTIONS' ? room.suspicion?.suspectedPlayerId || null : null;
 
   return (
     <div className="relative w-full h-full min-h-[100dvh] bg-px-bg overflow-hidden">
@@ -124,6 +125,7 @@ const GameApp: React.FC = () => {
           phase={room ? room.phase : 'LOBBY'}
           selectedPlayerId={selectedPlayerId}
           highlightedPlayerId={highlightedId}
+          suspectedPlayerId={suspectedId}
           onSelectPlayer={(id) => {
             if (!room) return;
             setSelectedPlayerId(id === selectedPlayerId ? null : id);

@@ -1,4 +1,58 @@
-import { AvatarTraits, Role } from './types';
+import { AvatarTraits, Role, RoomSettings, TimerPresetKey } from './types';
+
+export type TimerPresetValues = Pick<
+  RoomSettings,
+  'roleRevealSeconds' | 'cluesSeconds' | 'debateSeconds' | 'nightSeconds' | 'narrationSeconds'
+>;
+
+export const TIMER_PRESETS: Record<Exclude<TimerPresetKey, 'custom'>, { label: string; values: TimerPresetValues }> = {
+  fast: {
+    label: 'Rápida',
+    values: {
+      roleRevealSeconds: 20,
+      cluesSeconds: 35,
+      debateSeconds: 50,
+      nightSeconds: 25,
+      narrationSeconds: 15
+    }
+  },
+  standard: {
+    label: 'Estándar',
+    values: {
+      roleRevealSeconds: 40,
+      cluesSeconds: 60,
+      debateSeconds: 90,
+      nightSeconds: 45,
+      narrationSeconds: 30
+    }
+  },
+  relaxed: {
+    label: 'Relajada',
+    values: {
+      roleRevealSeconds: 55,
+      cluesSeconds: 90,
+      debateSeconds: 150,
+      nightSeconds: 60,
+      narrationSeconds: 45
+    }
+  }
+};
+
+export function detectTimerPreset(settings: RoomSettings): TimerPresetKey {
+  for (const key of ['fast', 'standard', 'relaxed'] as const) {
+    const v = TIMER_PRESETS[key].values;
+    if (
+      settings.roleRevealSeconds === v.roleRevealSeconds &&
+      settings.cluesSeconds === v.cluesSeconds &&
+      settings.debateSeconds === v.debateSeconds &&
+      settings.nightSeconds === v.nightSeconds &&
+      settings.narrationSeconds === v.narrationSeconds
+    ) {
+      return key;
+    }
+  }
+  return 'custom';
+}
 
 export interface SecretCategoryPack {
   category: string;
@@ -27,8 +81,6 @@ export const SECRET_WORD_CATALOG: SecretCategoryPack[] = [
     words: ['Amigo invisible', 'Brindis de fin de año', 'Vacaciones', 'Caja navideña']
   }
 ];
-
-export const SPECTATOR_EMOJIS = ['👀', '❄️', '🎄', '😱', '🤔', '🎅', '💚', '✨'];
 
 export const HAIR_STYLES: Array<{ key: AvatarTraits['hairStyle']; label: string }> = [
   { key: 'p1_bob', label: 'melena bob' },
@@ -105,11 +157,31 @@ export const ROLE_STORYTELLING: Record<Role, RoleStoryContent> = {
       },
       {
         heading: 'Poder',
-        body: 'Atacas a un jugador cada noche. Puedes adivinar la palabra en debate o noche.'
+        body: 'Atacas a un jugador cada noche. Puedes usar el botón Adivinar palabra en debate o noche.'
       },
       {
         heading: 'Riesgo',
-        body: 'Pierdes si Santa te descubre o si fallas la palabra. Ganas eliminando a Santa o acertándola.'
+        body: 'Pierdes si Santa te descubre, si fallas la palabra o si pasas 2 noches sin atacar.'
+      }
+    ]
+  },
+  ELFO_OSCURO: {
+    role: 'ELFO_OSCURO',
+    title: 'Eres el Elfo Oscuro',
+    subtitle: 'Secuaz del Grinch (9–20 jug.)',
+    accentHex: '#b87cff',
+    steps: [
+      {
+        heading: 'Identidad',
+        body: 'Eres el cómplice del Grinch. Conoces su identidad y solo ves la categoría secreta.'
+      },
+      {
+        heading: 'Poder',
+        body: 'Atacas en noches pares (9–12 jugadores) o todas las noches (13–20 jugadores).'
+      },
+      {
+        heading: 'Riesgo',
+        body: 'No puedes adivinar la palabra secreta. Si Santa te investiga, quedas capturado.'
       }
     ]
   },

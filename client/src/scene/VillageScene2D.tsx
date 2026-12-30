@@ -24,6 +24,7 @@ interface VillageScene2DProps {
   phase: GamePhase;
   selectedPlayerId: string | null;
   highlightedPlayerId?: string | null;
+  suspectedPlayerId?: string | null;
   onSelectPlayer: (playerId: string) => void;
 }
 
@@ -55,6 +56,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
   phase,
   selectedPlayerId,
   highlightedPlayerId = null,
+  suspectedPlayerId = null,
   onSelectPlayer
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -66,6 +68,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
     phase,
     selectedPlayerId,
     highlightedPlayerId,
+    suspectedPlayerId,
     hoveredId: null as string | null,
     peekedId: null as string | null,
     hopByPlayer: new Map<string, number>(),
@@ -77,6 +80,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
   stateRef.current.phase = phase;
   stateRef.current.selectedPlayerId = selectedPlayerId;
   stateRef.current.highlightedPlayerId = highlightedPlayerId;
+  stateRef.current.suspectedPlayerId = suspectedPlayerId;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -211,6 +215,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         const idx = item.idx;
         const isSelected = player.id === st.selectedPlayerId;
         const isHighlighted = player.id === st.highlightedPlayerId;
+        const isSuspected = isNight && player.alive && player.id === st.suspectedPlayerId;
         const isHovered = player.id === st.hoveredId;
         const isPeeked = player.id === st.peekedId;
         const isMe = player.id === st.myPlayerId;
@@ -237,10 +242,12 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
           isNight ? 'rgba(14, 7, 26, 0.56)' : 'rgba(56, 74, 128, 0.46)'
         );
 
-        // Selection / active player highlight ellipse on snow
-        if (isSelected || isHighlighted || isHovered || isMe) {
+        // Selection / active player / suspicion highlight ellipse on snow
+        if (isSelected || isHighlighted || isSuspected || isHovered || isMe) {
           const ringColor = isSelected
             ? '#f7c948'
+            : isSuspected
+            ? '#ffb703'
             : isHighlighted
             ? '#4cd964'
             : isMe
@@ -259,7 +266,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
           : 1;
 
         const roleOverlay: Role | null =
-          st.phase === 'GAME_OVER' ? player.revealedRole || null : null;
+          st.phase === 'GAME_OVER' || player.revealedRole ? player.revealedRole || null : null;
 
         const sprite = getCharacterSprite2D(player.avatar, {
           alive: player.alive,
@@ -305,7 +312,7 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
         hitboxes.push({ id: player.id, x: drawX, y: drawY, w: SPRITE_W, h: SPRITE_H });
 
         if (player.name) {
-          const label = `${player.name}${isMe ? ' [Tú]' : ''}${!player.alive ? ' ✕' : ''}`;
+          const label = `${isSuspected ? '🔍 ' : ''}${player.name}${isMe ? ' [Tú]' : ''}${!player.alive ? ' ✕' : ''}`;
           nextPlates.push({
             id: player.id,
             label,
@@ -421,25 +428,31 @@ export const VillageScene2D: React.FC<VillageScene2DProps> = ({
               zIndex: plate.zIndex,
               transform: 'translate(-50%, -100%)',
               backgroundColor: !plate.alive
-                ? '#190e3d'
+                ? '#0e071a'
                 : plate.isSelected
                 ? '#f7c948'
                 : plate.isMe
                 ? '#3df2e6'
-                : '#190e3d',
+                : '#0e071a',
               color: !plate.alive
-                ? '#8db2e6'
+                ? '#9eb8e2'
                 : plate.isSelected || plate.isMe
                 ? '#070314'
-                : '#e6f6ff',
+                : '#ffffff',
               border: `2px solid ${
-                plate.isSelected || plate.isMe ? '#070314' : '#6c3fd1'
+                plate.isSelected || plate.isMe
+                  ? '#070314'
+                  : !plate.alive
+                  ? '#574c7d'
+                  : '#9d7bf0'
               }`,
               boxShadow: '2px 2px 0 #070314'
             }}
-            className={`absolute font-pixelBody font-medium normal-case tracking-normal whitespace-nowrap leading-tight ${
-              nameplates.length > 10
-                ? 'px-1.5 py-0 text-[11px] sm:text-xs'
+            className={`absolute font-pixelBody font-bold normal-case tracking-normal whitespace-nowrap leading-tight ${
+              nameplates.length >= 15
+                ? 'max-w-[78px] sm:max-w-[116px] truncate px-1 py-0 text-[10px] sm:text-xs'
+                : nameplates.length > 10
+                ? 'max-w-[96px] sm:max-w-[132px] truncate px-1.5 py-0 text-[11px] sm:text-xs'
                 : 'px-2 py-0.5 text-xs sm:text-sm'
             }`}
           >

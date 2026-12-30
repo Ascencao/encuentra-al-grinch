@@ -1,4 +1,6 @@
-export type Role = 'GRINCH' | 'SANTA' | 'DUENDE' | 'RENO';
+export type Role = 'GRINCH' | 'ELFO_OSCURO' | 'SANTA' | 'DUENDE' | 'RENO';
+
+export type TimerPresetKey = 'fast' | 'standard' | 'relaxed' | 'custom';
 
 export type GamePhase =
   | 'LOBBY'
@@ -74,7 +76,6 @@ export interface PublicPlayer {
   hasSubmittedNightAction: boolean;
   readyForNextPhase: boolean;
   eliminatedRound: number | null;
-  spectatorEmojiUsedThisRound: boolean;
   /** Only revealed when game ends or when eliminated if configured */
   revealedRole?: Role;
 }
@@ -97,33 +98,28 @@ export interface ChatMessage {
   isSpectatorOnly?: boolean;
 }
 
-export interface SpectatorEmojiEvent {
-  id: string;
-  playerId: string;
-  playerName: string;
-  emoji: string;
-  round: number;
-  timestamp: number;
-}
-
 export type AttackOutcome = 'NO_ATTACK' | 'HIT' | 'SAVED' | 'SAVED_SELF';
 export type DuendeOutcome = 'SAVED' | 'SAVED_SELF' | 'PROTECTED_OTHER' | 'IDLE' | 'ABSENT';
-export type SantaOutcome = 'FOUND' | 'MISS' | 'IDLE' | 'ABSENT';
+export type SantaOutcome = 'FOUND' | 'CAPTURED_ELFO' | 'MISS' | 'IDLE' | 'ABSENT';
 export type WinCause =
   | 'SANTA_FOUND_GRINCH'
   | 'GRINCH_KILLED_SANTA'
   | 'ONE_VS_ONE'
-  | 'GRINCH_SAID_WORD'
   | 'GRINCH_GUESSED_WORD'
-  | 'GRINCH_WRONG_GUESS';
+  | 'GRINCH_WRONG_GUESS'
+  | 'GRINCH_INACTIVE';
 
 export interface MorningReport {
   round: number;
   lines: string[];
   eliminatedPlayerId: string | null;
   eliminatedPlayerName: string | null;
+  eliminatedPlayerIds: string[];
+  eliminatedPlayerNames: string[];
   wasSavedByDuende: boolean;
   santaFoundGrinch: boolean;
+  capturedElfoId: string | null;
+  capturedElfoName: string | null;
   grinchKilledSanta: boolean;
   skippedRolesCount: number;
   attackOutcome: AttackOutcome;
@@ -135,11 +131,23 @@ export interface MorningReport {
   foundGrinchName: string | null;
 }
 
+export interface SuspicionVoteSummary {
+  votesByPlayerId: Record<string, string>;
+  suspectedPlayerId: string | null;
+  suspectedPlayerName: string | null;
+  suspectedVoteCount: number;
+  wasTie: boolean;
+}
+
 export interface PrivatePlayerInfo {
   playerId: string;
   role: Role | null;
   secretCategory: string | null;
-  secretWord: string | null; // null for Grinch
+  secretWord: string | null; // null for Grinch and Elfo Oscuro
+  allyPlayerId: string | null;
+  allyName: string | null;
+  allyRole: Role | null;
+  elfoCanAttackThisNight: boolean;
   canDuendeSaveSelf: boolean;
   submittedNightTargetId: string | null;
   grinchCanGuessWord: boolean;
@@ -160,13 +168,13 @@ export interface SanitizedRoomState {
   settings: RoomSettings;
   players: PublicPlayer[];
   clues: ClueEntry[];
+  suspicion: SuspicionVoteSummary;
   morningReport: MorningReport | null;
   history: MorningReport[];
   winner: WinnerTeam;
   winReason: string | null;
   winCause: WinCause | null;
   chat: ChatMessage[];
-  spectatorEmojis: SpectatorEmojiEvent[];
   me: PrivatePlayerInfo;
 }
 

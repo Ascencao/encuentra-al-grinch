@@ -18,12 +18,12 @@ import {
   kickPlayerFromLobby,
   leaveRoomInLobby,
   resetToLobby,
-  sendSpectatorEmoji,
   startGame,
   submitClue,
   submitGrinchWordGuess,
   submitNightAction,
   submitReady,
+  submitSuspicionVote,
   transferHostIfNeeded,
   updateRoomSettings
 } from './game/GameEngine';
@@ -50,6 +50,24 @@ interface SocketMeta {
 }
 
 const socketMeta = new Map<string, SocketMeta>();
+const socketActionTimestamps = new Map<string, Map<string, number>>();
+
+function isRateLimited(socketId: string, action: string, minIntervalMs: number): boolean {
+  const now = Date.now();
+  let actions = socketActionTimestamps.get(socketId);
+  if (!actions) {
+    actions = new Map<string, number>();
+    socketActionTimestamps.set(socketId, actions);
+  }
+  const last = actions.get(action) || 0;
+  if (now - last < minIntervalMs) return true;
+  actions.set(action, now);
+  return false;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function broadcastRoomState(roomCode: string): void {
   const room = store.getRoom(roomCode);
@@ -93,13 +111,16 @@ io.on('connection', (socket) => {
       payload: CreateRoomPayload,
       ack?: (res: { ok: boolean; session?: RoomSessionReceipt; error?: string }) => void
     ) => {
-      const name = payload?.name?.trim();
+      const name = typeof payload?.name === 'string' ? payload.name.trim() : '';
       if (!name) {
         ack?.({ ok: false, error: 'Ingresa tu nombre para crear la sala.' });
         return;
       }
+      const settings = isPlainObject(payload?.settings)
+        ? (payload.settings as Partial<RoomSettings>)
+        : undefined;
 
-      const { room, host } = store.createRoom(name, socket.id, payload?.settings);
+      const { room, host } = store.createRoom(name, socket.id, settings);
       bindSocket(socket, room.code, host.id);
       broadcastRoomState(room.code);
       ack?.({
@@ -119,7 +140,8 @@ io.on('connection', (socket) => {
       payload: JoinRoomPayload,
       ack?: (res: { ok: boolean; session?: RoomSessionReceipt; error?: string }) => void
     ) => {
-      const code = payload?.code?.trim().toUpperCase();
+      const code = typeof payload?.code === 'string' ? payload.code.trim().toUpperCase() : '';
+      const joinName = typeof payload?.name === 'string' ? payload.name : '';
       if (!code) {
         ack?.({ ok: false, error: 'Ingresa un código de sala.' });
         return;
@@ -130,7 +152,7 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const result = addPlayerToRoom(room, payload?.name || '', socket.id);
+      const result = addPlayerToRoom(room, joinName, socket.id);
       if (!result.player) {
         ack?.({ ok: false, error: result.error || 'No fue posible unirse.' });
         return;
@@ -155,14 +177,17 @@ io.on('connection', (socket) => {
       payload: ReconnectPayload,
       ack?: (res: { ok: boolean; error?: string }) => void
     ) => {
-      const code = payload?.code?.trim().toUpperCase();
+      const code = typeof payload?.code === 'string' ? payload.code.trim().toUpperCase() : '';
+      const playerId = typeof payload?.playerId === 'string' ? payload.playerId : '';
+      const reconnectToken =
+        typeof payload?.reconnectToken === 'string' ? payload.reconnectToken : '';
       const room = code ? store.getRoom(code) : undefined;
       if (!room) {
         ack?.({ ok: false, error: 'La sala ya no existe.' });
         return;
       }
       const player = room.players.find(
-        (p) => p.id === payload.playerId && p.reconnectToken === payload.reconnectToken
+        (p) => p.id === playerId && p.reconnectToken === reconnectToken
       );
       if (!player) {
         ack?.({ ok: false, error: 'Sesión expirada.' });
@@ -190,6 +215,11 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (!isPlainObject(patch)) {
+        ack?.({ ok: false, error: 'Configuración inválida.' });
+        return;
+      }
+
       const res = updateRoomSettings(room, meta.playerId, patch);
       if (res.ok) broadcastRoomState(room.code);
       ack?.(res);
@@ -207,6 +237,11 @@ io.on('connection', (socket) => {
       const room = store.getRoom(meta.roomCode);
       if (!room) {
         ack?.({ ok: false, error: 'La sala ya no existe.' });
+        return;
+      }
+
+      if (typeof targetPlayerId !== 'string' || !targetPlayerId.trim()) {
+        ack?.({ ok: false, error: 'Participante inválido.' });
         return;
       }
 
@@ -268,6 +303,11 @@ io.on('connection', (socket) => {
       return;
     }
 
+    if (isRateLimited(socket.id, 'game:start', 500)) {
+      ack?.({ ok: false, error: 'Procesando inicio de partida...' });
+      return;
+    }
+
     const res = startGame(room);
     if (res.ok) {
       syncRoomTimer(room.code);
@@ -290,6 +330,10 @@ io.on('connection', (socket) => {
     const actor = room.players.find((p) => p.id === meta.playerId);
     if (!actor?.isHost) {
       ack?.({ ok: false, error: 'Solo el anfitrión puede reiniciar la partida.' });
+      return;
+    }
+    if (isRateLimited(socket.id, 'game:restart', 500)) {
+      ack?.({ ok: false, error: 'Procesando reinicio...' });
       return;
     }
     store.clearPhaseTimer(room.code);
@@ -350,12 +394,52 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (typeof text !== 'string') {
+        ack?.({ ok: false, error: 'Pista inválida.' });
+        return;
+      }
+      if (isRateLimited(socket.id, 'day:submitClue', 250)) {
+        ack?.({ ok: false, error: 'Espera un instante antes de volver a enviar.' });
+        return;
+      }
+
       const res = submitClue(room, meta.playerId, text);
       if (res.ok) {
         if (res.advanced) syncRoomTimer(room.code);
         broadcastRoomState(room.code);
       }
       ack?.({ ok: res.ok, error: res.error });
+    }
+  );
+
+  socket.on(
+    'day:voteSuspicion',
+    (targetId: string | null, ack?: (res: { ok: boolean; error?: string }) => void) => {
+      const meta = socketMeta.get(socket.id);
+      if (!meta) {
+        ack?.({ ok: false, error: 'Reconectando con la sala. Intenta de nuevo.' });
+        return;
+      }
+      const room = store.getRoom(meta.roomCode);
+      if (!room) {
+        ack?.({ ok: false, error: 'La sala ya no existe.' });
+        return;
+      }
+
+      if (targetId !== null && typeof targetId !== 'string') {
+        ack?.({ ok: false, error: 'Objetivo de sospecha inválido.' });
+        return;
+      }
+      if (isRateLimited(socket.id, 'day:voteSuspicion', 180)) {
+        ack?.({ ok: false, error: 'Espera un instante antes de cambiar tu voto.' });
+        return;
+      }
+
+      const res = submitSuspicionVote(room, meta.playerId, targetId);
+      if (res.ok) {
+        broadcastRoomState(room.code);
+      }
+      ack?.(res);
     }
   );
 
@@ -370,6 +454,15 @@ io.on('connection', (socket) => {
       const room = store.getRoom(meta.roomCode);
       if (!room) {
         ack?.({ ok: false, error: 'La sala ya no existe.' });
+        return;
+      }
+
+      if (typeof guess !== 'string') {
+        ack?.({ ok: false, error: 'Palabra inválida.' });
+        return;
+      }
+      if (isRateLimited(socket.id, 'grinch:guessWord', 400)) {
+        ack?.({ ok: false, error: 'Procesando intento...' });
         return;
       }
 
@@ -396,6 +489,15 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (targetId !== null && typeof targetId !== 'string') {
+        ack?.({ ok: false, error: 'Objetivo nocturno inválido.' });
+        return;
+      }
+      if (isRateLimited(socket.id, 'night:action', 200)) {
+        ack?.({ ok: false, error: 'Procesando acción nocturna...' });
+        return;
+      }
+
       const res = submitNightAction(room, meta.playerId, targetId);
       if (res.ok) {
         if (res.advanced) syncRoomTimer(room.code);
@@ -406,28 +508,16 @@ io.on('connection', (socket) => {
   );
 
   socket.on(
-    'spectator:emoji',
-    (emoji: string, ack?: (res: { ok: boolean; error?: string }) => void) => {
-      const meta = socketMeta.get(socket.id);
-      if (!meta) {
-        ack?.({ ok: false, error: 'Reconectando con la sala. Intenta de nuevo.' });
-        return;
-      }
-      const room = store.getRoom(meta.roomCode);
-      if (!room) {
-        ack?.({ ok: false, error: 'La sala ya no existe.' });
-        return;
-      }
-
-      const res = sendSpectatorEmoji(room, meta.playerId, emoji);
-      if (res.ok) broadcastRoomState(room.code);
-      ack?.({ ok: res.ok, error: res.error });
-    }
-  );
-
-  socket.on(
     'chat:send',
     (text: string, ack?: (res: { ok: boolean; error?: string }) => void) => {
+      if (typeof text !== 'string') {
+        ack?.({ ok: false, error: 'Mensaje inválido.' });
+        return;
+      }
+      if (isRateLimited(socket.id, 'chat:send', 350)) {
+        ack?.({ ok: false, error: 'Envías mensajes demasiado rápido.' });
+        return;
+      }
       const meta = socketMeta.get(socket.id);
       if (!meta) {
         ack?.({ ok: false, error: 'Reconectando con la sala. Intenta de nuevo.' });
@@ -449,6 +539,7 @@ io.on('connection', (socket) => {
   );
 
   socket.on('disconnect', () => {
+    socketActionTimestamps.delete(socket.id);
     const meta = socketMeta.get(socket.id);
     if (!meta) return;
     socketMeta.delete(socket.id);

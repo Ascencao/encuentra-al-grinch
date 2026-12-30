@@ -22,7 +22,7 @@
 
 ## 3. Contrato de Eventos Socket.IO
 
-### 3.1. Eventos Cliente → Servidor (14 eventos definitivos + `disconnect`)
+### 3.1. Eventos Cliente → Servidor (15 eventos definitivos + `disconnect`)
 | Evento | Payload | Callback `ack` | Validaciones de servidor |
 | :--- | :--- | :--- | :--- |
 | `room:create` | `{ name, settings? }` | `{ ok, session?, error? }` | Nombre obligatorio (`<= 24` chars). |
@@ -35,7 +35,8 @@
 | `game:restart` | ninguno | `{ ok, error? }` | Solo anfitrión; limpia chat y temporizadores, preserva avatares. |
 | `room:close` | ninguno | `{ ok, error? }` | Solo anfitrión; emite `room:closed` y borra sala de RAM. |
 | `phase:ready` | ninguno | sin `ack` | Valida fase y jugador vivo; puede disparar avance temprano. |
-| `day:submitClue` | `text: string` | `{ ok, error? }` | Solo `DAY_CLUES`, jugador vivo, `<= 110` chars, filtro antispoiler. |
+| `day:submitClue` | `text: string` | `{ ok, error? }` | Solo `DAY_CLUES`, jugador vivo, `<= 110` chars, filtro antispoiler, anti doble clic (`250 ms`). |
+| `day:voteSuspicion` | `targetId: string \| null` | `{ ok, error? }` | Solo `DAY_DEBATE` (`B-02`), jugador vivo votando a otro vivo distinto de sí mismo, anti doble clic (`180 ms`). |
 | `grinch:guessWord` | `guess: string` | `{ ok, won?, error? }` | `DAY_DEBATE` o `NIGHT_ACTIONS` (`B-04` / `#1046`), rol `GRINCH` vivo, palabra secreta activa. |
 | `night:action` | `targetId: string \| null` | `{ ok, error? }` | Solo `NIGHT_ACTIONS`, jugador vivo, regla no auto-protegerse 2 rondas del Duende. |
 | `chat:send` | `text: string` | `{ ok, error? }` | Aislamiento de eliminados (`isSpectatorOnly`). *(Retiro de `GRINCH_SAID_WORD` en `#1046`)*. |

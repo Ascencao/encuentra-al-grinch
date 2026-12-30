@@ -7,8 +7,7 @@ import {
   HAIR_STYLES,
   HEAD_ACCESSORIES,
   NECK_WEARS,
-  SECRET_WORD_CATALOG,
-  SPECTATOR_EMOJIS
+  SECRET_WORD_CATALOG
 } from '../../../shared/catalog';
 import {
   AvatarTraits,
@@ -18,7 +17,6 @@ import {
   MorningReport,
   Role,
   RoomSettings,
-  SpectatorEmojiEvent,
   WinCause,
   WinnerTeam
 } from '../../../shared/types';
@@ -38,12 +36,12 @@ export interface InternalPlayer {
   hasSubmittedClue: boolean;
   hasSubmittedNightAction: boolean;
   eliminatedRound: number | null;
-  spectatorEmojiUsedThisRound: boolean;
   santaLastResult: { round: number; targetName: string; isGrinch: boolean } | null;
 }
 
 export interface NightSubmissions {
   grinchTargetId: string | null;
+  elfoTargetId: string | null;
   duendeTargetId: string | null;
   santaTargetId: string | null;
 }
@@ -60,16 +58,31 @@ export interface InternalRoom {
   secretCategory: string | null;
   secretWord: string | null;
   clues: ClueEntry[];
+  suspicionVotes: Record<string, string>;
+  suspectedPlayerId: string | null;
+  suspectedPlayerName: string | null;
+  suspectedVoteCount: number;
+  suspicionWasTie: boolean;
   nightSubmissions: NightSubmissions;
   duendeLastSavedSelfRound: number | null;
   grinchGuessedWordRound: number | null;
+  grinchConsecutiveInactiveNights: number;
   morningReport: MorningReport | null;
   history: MorningReport[];
   winner: WinnerTeam;
   winReason: string | null;
   winCause: WinCause | null;
   chat: ChatMessage[];
-  spectatorEmojis: SpectatorEmojiEvent[];
+}
+
+export function isEvilRole(role: Role | null): boolean {
+  return role === 'GRINCH' || role === 'ELFO_OSCURO';
+}
+
+export function canElfoOscuroAttackThisNight(room: InternalRoom): boolean {
+  if (room.players.length >= 13) return true;
+  if (room.players.length >= 9) return room.round > 0 && room.round % 2 === 0;
+  return false;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
@@ -212,7 +225,6 @@ export function createInternalRoom(
     hasSubmittedClue: false,
     hasSubmittedNightAction: false,
     eliminatedRound: null,
-    spectatorEmojiUsedThisRound: false,
     santaLastResult: null
   };
 
@@ -228,9 +240,15 @@ export function createInternalRoom(
     secretCategory: null,
     secretWord: null,
     clues: [],
-    nightSubmissions: { grinchTargetId: null, duendeTargetId: null, santaTargetId: null },
+    suspicionVotes: {},
+    suspectedPlayerId: null,
+    suspectedPlayerName: null,
+    suspectedVoteCount: 0,
+    suspicionWasTie: false,
+    nightSubmissions: { grinchTargetId: null, elfoTargetId: null, duendeTargetId: null, santaTargetId: null },
     duendeLastSavedSelfRound: null,
     grinchGuessedWordRound: null,
+    grinchConsecutiveInactiveNights: 0,
     morningReport: null,
     history: [],
     winner: null,
@@ -245,8 +263,7 @@ export function createInternalRoom(
         timestamp: now,
         isSystem: true
       }
-    ],
-    spectatorEmojis: []
+    ]
   };
 
   return { room, host };
@@ -297,7 +314,6 @@ export function addPlayerToRoom(
     hasSubmittedClue: false,
     hasSubmittedNightAction: false,
     eliminatedRound: null,
-    spectatorEmojiUsedThisRound: false,
     santaLastResult: null
   };
 
@@ -419,6 +435,9 @@ export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; 
   }
 
   const roles: Role[] = ['GRINCH', 'SANTA', 'DUENDE'];
+  if (room.players.length >= 9) {
+    roles.push('ELFO_OSCURO');
+  }
   while (roles.length < room.players.length) {
     roles.push('RENO');
   }
@@ -440,18 +459,18 @@ export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; 
     p.hasSubmittedClue = false;
     p.hasSubmittedNightAction = false;
     p.eliminatedRound = null;
-    p.spectatorEmojiUsedThisRound = false;
     p.santaLastResult = null;
   });
 
-  // If the host provided a custom secret word, prevent the host from being assigned GRINCH
+  // If the host provided a custom secret word, prevent the host from being assigned an evil role
   if (hostSetCustomWord) {
     const hostPlayer = room.players.find((p) => p.isHost);
-    if (hostPlayer && hostPlayer.role === 'GRINCH') {
-      const nonHosts = room.players.filter((p) => !p.isHost);
-      const swapTarget = randomItem(nonHosts);
+    if (hostPlayer && isEvilRole(hostPlayer.role)) {
+      const goodNonHosts = room.players.filter((p) => !p.isHost && !isEvilRole(p.role));
+      const swapTarget = randomItem(goodNonHosts);
+      const hostEvilRole = hostPlayer.role;
       hostPlayer.role = swapTarget.role;
-      swapTarget.role = 'GRINCH';
+      swapTarget.role = hostEvilRole;
     }
   }
 
@@ -471,6 +490,11 @@ export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; 
 
   room.round = 1;
   room.clues = [];
+  room.suspicionVotes = {};
+  room.suspectedPlayerId = null;
+  room.suspectedPlayerName = null;
+  room.suspectedVoteCount = 0;
+  room.suspicionWasTie = false;
   room.history = [];
   room.morningReport = null;
   room.winner = null;
@@ -478,8 +502,8 @@ export function startGame(room: InternalRoom, now = Date.now()): { ok: boolean; 
   room.winCause = null;
   room.duendeLastSavedSelfRound = null;
   room.grinchGuessedWordRound = null;
-  room.spectatorEmojis = [];
-  room.nightSubmissions = { grinchTargetId: null, duendeTargetId: null, santaTargetId: null };
+  room.grinchConsecutiveInactiveNights = 0;
+  room.nightSubmissions = { grinchTargetId: null, elfoTargetId: null, duendeTargetId: null, santaTargetId: null };
   room.chat = [];
 
   enterPhase(room, 'ROLE_REVEAL', now);
@@ -493,6 +517,11 @@ export function resetToLobby(room: InternalRoom): void {
   room.secretCategory = null;
   room.secretWord = null;
   room.clues = [];
+  room.suspicionVotes = {};
+  room.suspectedPlayerId = null;
+  room.suspectedPlayerName = null;
+  room.suspectedVoteCount = 0;
+  room.suspicionWasTie = false;
   room.morningReport = null;
   room.history = [];
   room.winner = null;
@@ -500,8 +529,8 @@ export function resetToLobby(room: InternalRoom): void {
   room.winCause = null;
   room.duendeLastSavedSelfRound = null;
   room.grinchGuessedWordRound = null;
-  room.spectatorEmojis = [];
-  room.nightSubmissions = { grinchTargetId: null, duendeTargetId: null, santaTargetId: null };
+  room.grinchConsecutiveInactiveNights = 0;
+  room.nightSubmissions = { grinchTargetId: null, elfoTargetId: null, duendeTargetId: null, santaTargetId: null };
   room.chat = [];
   room.players.forEach((p) => {
     p.role = null;
@@ -510,7 +539,6 @@ export function resetToLobby(room: InternalRoom): void {
     p.hasSubmittedClue = false;
     p.hasSubmittedNightAction = false;
     p.eliminatedRound = null;
-    p.spectatorEmojiUsedThisRound = false;
     p.santaLastResult = null;
   });
   room.lastActivityAt = Date.now();
@@ -526,14 +554,24 @@ export function enterPhase(room: InternalRoom, nextPhase: GamePhase, now = Date.
   if (nextPhase === 'ROLE_REVEAL') {
     room.phaseEndsAt = now + room.settings.roleRevealSeconds * 1000;
   } else if (nextPhase === 'DAY_CLUES') {
+    room.suspicionVotes = {};
+    room.suspectedPlayerId = null;
+    room.suspectedPlayerName = null;
+    room.suspectedVoteCount = 0;
+    room.suspicionWasTie = false;
     room.players.forEach((p) => {
       p.hasSubmittedClue = false;
     });
     room.phaseEndsAt = now + room.settings.cluesSeconds * 1000;
   } else if (nextPhase === 'DAY_DEBATE') {
+    room.suspicionVotes = {};
+    room.suspectedPlayerId = null;
+    room.suspectedPlayerName = null;
+    room.suspectedVoteCount = 0;
+    room.suspicionWasTie = false;
     room.phaseEndsAt = now + room.settings.debateSeconds * 1000;
   } else if (nextPhase === 'NIGHT_ACTIONS') {
-    room.nightSubmissions = { grinchTargetId: null, duendeTargetId: null, santaTargetId: null };
+    room.nightSubmissions = { grinchTargetId: null, elfoTargetId: null, duendeTargetId: null, santaTargetId: null };
     room.players.forEach((p) => {
       p.hasSubmittedNightAction = false;
     });
@@ -574,9 +612,16 @@ export function evaluateEarlyAdvance(room: InternalRoom, now = Date.now()): bool
   }
 
   if (room.phase === 'NIGHT_ACTIONS') {
-    // Advance as soon as every alive & connected player with a night action (Grinch, Santa, Duende) has acted
+    // Advance as soon as every alive & connected player with an active night action has acted
+    const elfoActive = canElfoOscuroAttackThisNight(room);
     const actors = room.players.filter(
-      (p) => p.alive && p.connected && p.role !== null && p.role !== 'RENO'
+      (p) =>
+        p.alive &&
+        p.connected &&
+        (p.role === 'GRINCH' ||
+          p.role === 'SANTA' ||
+          p.role === 'DUENDE' ||
+          (p.role === 'ELFO_OSCURO' && elfoActive))
     );
     if (actors.length > 0 && actors.every((p) => p.hasSubmittedNightAction)) {
       advancePhase(room, now);
@@ -622,7 +667,7 @@ export function submitClue(
   if (
     room.settings.secretWordEnabled &&
     room.secretWord &&
-    player.role !== 'GRINCH' &&
+    !isEvilRole(player.role) &&
     matchesSecretWord(clean, room.secretWord, true)
   ) {
     return {
@@ -688,6 +733,75 @@ export function matchesSecretWord(
   return false;
 }
 
+export function submitSuspicionVote(
+  room: InternalRoom,
+  playerId: string,
+  targetId: string | null,
+  now = Date.now()
+): { ok: boolean; error?: string } {
+  if (room.phase !== 'DAY_DEBATE') {
+    return { ok: false, error: 'Solo puedes votar sospechas durante el debate.' };
+  }
+  const actor = room.players.find((p) => p.id === playerId);
+  if (!actor || !actor.alive) {
+    return { ok: false, error: 'Solo los participantes activos pueden votar sospechas.' };
+  }
+  if (targetId === null) {
+    delete room.suspicionVotes[actor.id];
+    room.lastActivityAt = now;
+    return { ok: true };
+  }
+  const target = room.players.find((p) => p.id === targetId && p.alive);
+  if (!target) {
+    return { ok: false, error: 'Selecciona un participante activo válido.' };
+  }
+  if (target.id === actor.id) {
+    return { ok: false, error: 'No puedes marcarte a ti mismo como sospechoso.' };
+  }
+  room.suspicionVotes[actor.id] = target.id;
+  room.lastActivityAt = now;
+  return { ok: true };
+}
+
+export function resolveSuspicionVotes(room: InternalRoom): void {
+  const counts = new Map<string, number>();
+  for (const [voterId, targetId] of Object.entries(room.suspicionVotes)) {
+    const voter = room.players.find((p) => p.id === voterId && p.alive);
+    const target = room.players.find((p) => p.id === targetId && p.alive);
+    if (!voter || !target) continue;
+    counts.set(target.id, (counts.get(target.id) || 0) + 1);
+  }
+
+  let maxVotes = 0;
+  let leaders: string[] = [];
+  for (const [targetId, count] of counts.entries()) {
+    if (count > maxVotes) {
+      maxVotes = count;
+      leaders = [targetId];
+    } else if (count === maxVotes) {
+      leaders.push(targetId);
+    }
+  }
+
+  if (maxVotes === 0) {
+    room.suspectedPlayerId = null;
+    room.suspectedPlayerName = null;
+    room.suspectedVoteCount = 0;
+    room.suspicionWasTie = false;
+  } else if (leaders.length > 1) {
+    room.suspectedPlayerId = null;
+    room.suspectedPlayerName = null;
+    room.suspectedVoteCount = 0;
+    room.suspicionWasTie = true;
+  } else {
+    const suspected = room.players.find((p) => p.id === leaders[0]) || null;
+    room.suspectedPlayerId = suspected ? suspected.id : null;
+    room.suspectedPlayerName = suspected ? suspected.name : null;
+    room.suspectedVoteCount = suspected ? maxVotes : 0;
+    room.suspicionWasTie = false;
+  }
+}
+
 export function submitGrinchWordGuess(
   room: InternalRoom,
   playerId: string,
@@ -697,8 +811,8 @@ export function submitGrinchWordGuess(
   if (!room.settings.secretWordEnabled || !room.secretWord) {
     return { ok: false, error: 'La palabra secreta no está activa.' };
   }
-  if (room.phase !== 'NIGHT_ACTIONS') {
-    return { ok: false, error: 'Solo puedes adivinar durante la noche.' };
+  if (room.phase !== 'DAY_DEBATE' && room.phase !== 'NIGHT_ACTIONS') {
+    return { ok: false, error: 'Solo puedes adivinar durante el debate o la noche.' };
   }
   const actor = room.players.find((p) => p.id === playerId);
   if (!actor || !actor.alive || actor.role !== 'GRINCH') {
@@ -743,7 +857,7 @@ export function submitNightAction(
     return { ok: false, error: 'Solo los participantes activos actúan en la noche.' };
   }
 
-  if (actor.role === 'RENO') {
+  if (actor.role === 'RENO' || (actor.role === 'ELFO_OSCURO' && !canElfoOscuroAttackThisNight(room))) {
     actor.hasSubmittedNightAction = true;
     room.lastActivityAt = now;
     return checkNightCompletion(room, now);
@@ -758,7 +872,19 @@ export function submitNightAction(
     if (target.id === actor.id) {
       return { ok: false, error: 'El Grinch no puede atacarse a sí mismo.' };
     }
+    if (target.role === 'ELFO_OSCURO') {
+      return { ok: false, error: 'No puedes atacar a tu secuaz el Elfo Oscuro.' };
+    }
     room.nightSubmissions.grinchTargetId = target.id;
+    actor.hasSubmittedNightAction = true;
+  } else if (actor.role === 'ELFO_OSCURO') {
+    if (target.id === actor.id) {
+      return { ok: false, error: 'El Elfo Oscuro no puede atacarse a sí mismo.' };
+    }
+    if (target.role === 'GRINCH') {
+      return { ok: false, error: 'No puedes atacar a tu líder el Grinch.' };
+    }
+    room.nightSubmissions.elfoTargetId = target.id;
     actor.hasSubmittedNightAction = true;
   } else if (actor.role === 'SANTA') {
     if (target.id === actor.id) {
@@ -785,12 +911,19 @@ function checkNightCompletion(room: InternalRoom, now: number): { ok: boolean; a
 
 export function resolveNight(room: InternalRoom, now = Date.now()): MorningReport {
   const grinch = room.players.find((p) => p.role === 'GRINCH' && p.alive);
+  const elfo = room.players.find((p) => p.role === 'ELFO_OSCURO' && p.alive);
+  const elfoActive = Boolean(elfo && canElfoOscuroAttackThisNight(room));
   const duende = room.players.find((p) => p.role === 'DUENDE' && p.alive);
   const santa = room.players.find((p) => p.role === 'SANTA' && p.alive);
 
-  const grinchTarget = room.nightSubmissions.grinchTargetId
-    ? room.players.find((p) => p.id === room.nightSubmissions.grinchTargetId && p.alive) || null
-    : null;
+  const grinchTarget =
+    grinch && room.nightSubmissions.grinchTargetId
+      ? room.players.find((p) => p.id === room.nightSubmissions.grinchTargetId && p.alive) || null
+      : null;
+  const elfoTarget =
+    elfoActive && room.nightSubmissions.elfoTargetId
+      ? room.players.find((p) => p.id === room.nightSubmissions.elfoTargetId && p.alive) || null
+      : null;
   const duendeTarget =
     duende && room.nightSubmissions.duendeTargetId
       ? room.players.find((p) => p.id === room.nightSubmissions.duendeTargetId && p.alive) || null
@@ -802,6 +935,7 @@ export function resolveNight(room: InternalRoom, now = Date.now()): MorningRepor
 
   let skippedRolesCount = 0;
   if (grinch && !grinchTarget) skippedRolesCount += 1;
+  if (elfoActive && !elfoTarget) skippedRolesCount += 1;
   if (duende && !duendeTarget) skippedRolesCount += 1;
   if (santa && !santaTarget) skippedRolesCount += 1;
 
@@ -809,116 +943,179 @@ export function resolveNight(room: InternalRoom, now = Date.now()): MorningRepor
     room.duendeLastSavedSelfRound = room.round;
   }
 
-  const wasSavedByDuende = Boolean(grinchTarget && duendeTarget && grinchTarget.id === duendeTarget.id);
-
-  let eliminatedPlayerId: string | null = null;
-  let eliminatedPlayerName: string | null = null;
-  let grinchKilledSanta = false;
-  let santaFoundGrinch = false;
+  // Unique attack targets from Grinch and (if active) Elfo Oscuro
+  const attackTargets: InternalPlayer[] = [];
+  if (grinchTarget) attackTargets.push(grinchTarget);
+  if (elfoTarget && !attackTargets.some((t) => t.id === elfoTarget.id)) {
+    attackTargets.push(elfoTarget);
+  }
 
   const lines: string[] = [];
-  let attackOutcome: MorningReport['attackOutcome'] = 'NO_ATTACK';
-  let duendeOutcome: MorningReport['duendeOutcome'] = duende ? (duendeTarget ? 'PROTECTED_OTHER' : 'IDLE') : 'ABSENT';
-  let santaOutcome: MorningReport['santaOutcome'] = santa ? (santaTarget ? 'MISS' : 'IDLE') : 'ABSENT';
-
-  // 1. Grinch attack + Duende protection
-  if (!grinchTarget) {
-    lines.push('Noche tranquila. El Grinch no atacó.');
-  } else if (wasSavedByDuende) {
-    const selfSave = Boolean(duende && grinchTarget.id === duende.id);
-    attackOutcome = selfSave ? 'SAVED_SELF' : 'SAVED';
-    duendeOutcome = selfSave ? 'SAVED_SELF' : 'SAVED';
-    lines.push(
-      selfSave
-        ? `El Grinch atacó a ${grinchTarget.name}. Era el Duende y se salvó solo.`
-        : `El Grinch atacó a ${grinchTarget.name}. El Duende lo salvó.`
-    );
-  } else {
-    attackOutcome = 'HIT';
-    grinchTarget.alive = false;
-    grinchTarget.eliminatedRound = room.round;
-    eliminatedPlayerId = grinchTarget.id;
-    eliminatedPlayerName = grinchTarget.name;
-    lines.push(`El Grinch atacó a ${grinchTarget.name}. Queda fuera.`);
-    if (grinchTarget.role === 'SANTA') {
-      grinchKilledSanta = true;
-    }
-  }
-
-  // 2. Duende narration when the protected target was not attacked
-  if (!wasSavedByDuende) {
-    if (duendeOutcome === 'PROTECTED_OTHER' && duendeTarget) {
-      lines.push(`El Duende protegió a ${duendeTarget.name}. Nadie lo atacó.`);
-    } else if (duendeOutcome === 'IDLE') {
-      lines.push('El Duende no protegió a nadie.');
-    }
-  }
-
-  // 3. Santa investigation & victory checks
+  const eliminatedPlayerIds: string[] = [];
+  const eliminatedPlayerNames: string[] = [];
+  let grinchKilledSanta = false;
+  let santaFoundGrinch = false;
+  let capturedElfoId: string | null = null;
+  let capturedElfoName: string | null = null;
   let foundGrinchName: string | null = null;
-  if (grinchKilledSanta) {
-    santaOutcome = 'ABSENT';
-    lines.push('¡El Grinch eliminó a Santa!');
-    room.winner = 'GRINCH';
-    room.winCause = 'GRINCH_KILLED_SANTA';
-    room.winReason = 'El Grinch eliminó a Santa.';
-  } else if (santa && santaTarget) {
-    const isGrinch = santaTarget.role === 'GRINCH';
-    if (isGrinch) {
-      santaFoundGrinch = true;
-      santaOutcome = 'FOUND';
-      foundGrinchName = santaTarget.name;
-      if (wasSavedByDuende && grinchTarget?.role === 'SANTA') {
-        lines.push(
-          `El Grinch atacó a Santa. El Duende lo salvó y Santa atrapó al Grinch: ${santaTarget.name}.`
-        );
-        room.winReason = `El Duende salvó a Santa y Santa atrapó al Grinch (${santaTarget.name}).`;
-      } else {
-        lines.push(`Santa atrapó al Grinch: ${santaTarget.name}.`);
-        room.winReason = `Santa atrapó al Grinch (${santaTarget.name}).`;
-      }
+
+  let attackOutcome: MorningReport['attackOutcome'] = 'NO_ATTACK';
+  let duendeOutcome: MorningReport['duendeOutcome'] = duende
+    ? duendeTarget
+      ? 'PROTECTED_OTHER'
+      : 'IDLE'
+    : 'ABSENT';
+  let santaOutcome: MorningReport['santaOutcome'] = santa
+    ? santaTarget
+      ? 'MISS'
+      : 'IDLE'
+    : 'ABSENT';
+
+  // 1. Consecutive evil inactivity check (B-06.1)
+  let inactiveWin = false;
+  if (attackTargets.length === 0) {
+    room.grinchConsecutiveInactiveNights += 1;
+    if (room.grinchConsecutiveInactiveNights >= 2) {
+      inactiveWin = true;
       room.winner = 'POLO_NORTE';
-      room.winCause = 'SANTA_FOUND_GRINCH';
-    } else {
-      santaOutcome = 'MISS';
-      lines.push('Santa investigó y no encontró al Grinch.');
+      room.winCause = 'GRINCH_INACTIVE';
+      room.winReason = 'El Grinch se ausentó demasiado tiempo y la aldea quedó fuera de peligro.';
+      lines.push(room.winReason);
     }
-  } else if (santa) {
-    lines.push('Santa no investigó a nadie.');
+  } else {
+    room.grinchConsecutiveInactiveNights = 0;
   }
 
-  // 1 vs 1 Grinch victory if not already decided
-  const aliveCount = room.players.filter((p) => p.alive).length;
-  if (!room.winner && aliveCount <= 2) {
-    room.winner = 'GRINCH';
-    room.winCause = 'ONE_VS_ONE';
-    room.winReason = 'Quedan solo dos jugadores.';
-    lines.push('Quedan solo dos jugadores.');
+  const wasSavedByDuende = Boolean(
+    !inactiveWin && duendeTarget && attackTargets.some((t) => t.id === duendeTarget.id)
+  );
+
+  // 2. Attack resolution vs Duende protection (B-05: zero-leak narration)
+  if (!inactiveWin) {
+    if (attackTargets.length === 0) {
+      lines.push('Noche tranquila. El Grinch no atacó.');
+    } else {
+      for (const target of attackTargets) {
+        if (duendeTarget && target.id === duendeTarget.id) {
+          continue;
+        }
+        target.alive = false;
+        target.eliminatedRound = room.round;
+        eliminatedPlayerIds.push(target.id);
+        eliminatedPlayerNames.push(target.name);
+        if (target.role === 'SANTA') {
+          grinchKilledSanta = true;
+        }
+      }
+
+      if (eliminatedPlayerIds.length === 0 && wasSavedByDuende) {
+        attackOutcome = 'SAVED';
+        duendeOutcome = 'SAVED';
+        lines.push('Hubo un ataque esta noche, pero el Duende lo bloqueó. Nadie quedó fuera.');
+      } else if (eliminatedPlayerIds.length === 1) {
+        attackOutcome = 'HIT';
+        lines.push(`El Grinch atacó a ${eliminatedPlayerNames[0]}. Queda fuera.`);
+        if (wasSavedByDuende) {
+          duendeOutcome = 'SAVED';
+          lines.push('El Duende bloqueó un segundo ataque esta noche.');
+        }
+      } else if (eliminatedPlayerIds.length >= 2) {
+        attackOutcome = 'HIT';
+        lines.push(`Ataque doble en la plaza. ${eliminatedPlayerNames.join(' y ')} quedan fuera.`);
+      }
+    }
+
+    // Duende narration when no attack was blocked (never leak protected target name)
+    if (!wasSavedByDuende) {
+      if (duendeOutcome === 'PROTECTED_OTHER') {
+        lines.push('El Duende vigiló la plaza en silencio.');
+      } else if (duendeOutcome === 'IDLE') {
+        lines.push('El Duende no protegió a nadie.');
+      }
+    }
+
+    // 3. Santa death check & investigation
+    if (grinchKilledSanta) {
+      santaOutcome = 'ABSENT';
+      lines.push('¡El Grinch eliminó a Santa!');
+      room.winner = 'GRINCH';
+      room.winCause = 'GRINCH_KILLED_SANTA';
+      room.winReason = 'El Grinch eliminó a Santa.';
+    } else if (santa && santaTarget) {
+      if (santaTarget.role === 'GRINCH') {
+        santaFoundGrinch = true;
+        santaOutcome = 'FOUND';
+        foundGrinchName = santaTarget.name;
+        if (wasSavedByDuende && attackTargets.some((t) => t.id === santa.id)) {
+          lines.push(
+            `El Grinch atacó a Santa. El Duende lo salvó y Santa atrapó al Grinch: ${santaTarget.name}.`
+          );
+          room.winReason = `El Duende salvó a Santa y Santa atrapó al Grinch (${santaTarget.name}).`;
+        } else {
+          lines.push(`Santa atrapó al Grinch: ${santaTarget.name}.`);
+          room.winReason = `Santa atrapó al Grinch (${santaTarget.name}).`;
+        }
+        room.winner = 'POLO_NORTE';
+        room.winCause = 'SANTA_FOUND_GRINCH';
+      } else if (santaTarget.role === 'ELFO_OSCURO') {
+        santaOutcome = 'CAPTURED_ELFO';
+        santaTarget.alive = false;
+        santaTarget.eliminatedRound = room.round;
+        capturedElfoId = santaTarget.id;
+        capturedElfoName = santaTarget.name;
+        lines.push(
+          `Santa descubrió y capturó al Elfo Oscuro: ${santaTarget.name}. El Grinch sigue libre.`
+        );
+      } else {
+        santaOutcome = 'MISS';
+        lines.push('Santa investigó y no encontró al Grinch.');
+      }
+    } else if (santa) {
+      lines.push('Santa no investigó a nadie.');
+    }
+
+    // 4. Final majority / 1 vs 1 Grinch victory if not already decided
+    const evilAlive = room.players.filter((p) => p.alive && isEvilRole(p.role)).length;
+    const goodAlive = room.players.filter((p) => p.alive && !isEvilRole(p.role)).length;
+    if (!room.winner && evilAlive > 0 && evilAlive >= goodAlive) {
+      room.winner = 'GRINCH';
+      room.winCause = 'ONE_VS_ONE';
+      room.winReason =
+        evilAlive === 1
+          ? 'Quedan solo dos jugadores.'
+          : 'El Grinch y su secuaz igualaron a la aldea.';
+      lines.push(room.winReason);
+    }
   }
+
+  const primaryEliminatedId = eliminatedPlayerIds[0] || null;
+  const primaryEliminatedName = eliminatedPlayerNames[0] || null;
 
   const report: MorningReport = {
     round: room.round,
     lines,
-    eliminatedPlayerId,
-    eliminatedPlayerName,
+    eliminatedPlayerId: primaryEliminatedId,
+    eliminatedPlayerName: primaryEliminatedName,
+    eliminatedPlayerIds,
+    eliminatedPlayerNames,
     wasSavedByDuende,
     santaFoundGrinch,
+    capturedElfoId,
+    capturedElfoName,
     grinchKilledSanta,
     skippedRolesCount,
     attackOutcome,
     duendeOutcome,
     santaOutcome,
-    attackedPlayerId: grinchTarget ? grinchTarget.id : null,
-    attackedPlayerName: grinchTarget ? grinchTarget.name : null,
-    protectedPlayerName: duendeTarget ? duendeTarget.name : null,
+    // B-05: Only expose attacked player identity when they were actually eliminated
+    attackedPlayerId: primaryEliminatedId,
+    attackedPlayerName: primaryEliminatedName,
+    protectedPlayerName: null,
     foundGrinchName
   };
 
   room.morningReport = report;
   room.history.push(report);
-  room.players.forEach((p) => {
-    p.spectatorEmojiUsedThisRound = false;
-  });
 
   if (room.winner) {
     enterPhase(room, 'GAME_OVER', now);
@@ -942,6 +1139,7 @@ export function advancePhase(room: InternalRoom, now = Date.now()): void {
       enterPhase(room, 'DAY_DEBATE', now);
       break;
     case 'DAY_DEBATE':
+      resolveSuspicionVotes(room);
       enterPhase(room, 'NIGHT_ACTIONS', now);
       break;
     case 'NIGHT_ACTIONS':
@@ -958,36 +1156,6 @@ export function advancePhase(room: InternalRoom, now = Date.now()): void {
     default:
       break;
   }
-}
-
-export function sendSpectatorEmoji(
-  room: InternalRoom,
-  playerId: string,
-  emoji: string,
-  now = Date.now()
-): { ok: boolean; event?: SpectatorEmojiEvent; error?: string } {
-  const player = room.players.find((p) => p.id === playerId);
-  if (!player) return { ok: false, error: 'Participante no encontrado.' };
-  if (player.alive) return { ok: false, error: 'Solo los espectadores eliminados envían emojis silenciosos.' };
-  if (player.spectatorEmojiUsedThisRound) {
-    return { ok: false, error: 'Ya enviaste tu emoji silencioso en esta ronda.' };
-  }
-  if (!SPECTATOR_EMOJIS.includes(emoji)) {
-    return { ok: false, error: 'Emoji no permitido.' };
-  }
-
-  player.spectatorEmojiUsedThisRound = true;
-  const event: SpectatorEmojiEvent = {
-    id: createToken(),
-    playerId: player.id,
-    playerName: player.name,
-    emoji,
-    round: room.round,
-    timestamp: now
-  };
-  room.spectatorEmojis = [...room.spectatorEmojis.slice(-19), event];
-  room.lastActivityAt = now;
-  return { ok: true, event };
 }
 
 export function addChatMessage(
@@ -1014,19 +1182,5 @@ export function addChatMessage(
   };
   room.chat = [...room.chat.slice(-79), message];
   room.lastActivityAt = now;
-
-  if (
-    room.phase === 'DAY_DEBATE' &&
-    player.alive &&
-    player.role === 'GRINCH' &&
-    room.settings.secretWordEnabled &&
-    room.secretWord &&
-    matchesSecretWord(clean, room.secretWord, true)
-  ) {
-    room.winner = 'GRINCH';
-    room.winCause = 'GRINCH_SAID_WORD';
-    room.winReason = `El Grinch dijo la palabra secreta en el debate: "${room.secretWord}".`;
-    enterPhase(room, 'GAME_OVER', now);
-  }
   return { ok: true, message };
 }

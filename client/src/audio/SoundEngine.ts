@@ -1,6 +1,30 @@
+const AUDIO_MUTED_KEY = 'grinch_audio_muted';
+const AUDIO_VOLUME_KEY = 'grinch_audio_volume';
+
+function readStoredMuted(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(AUDIO_MUTED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function readStoredVolume(): number {
+  try {
+    if (typeof window === 'undefined') return 1;
+    const raw = window.localStorage.getItem(AUDIO_VOLUME_KEY);
+    if (raw === null) return 1;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1;
+  } catch {
+    return 1;
+  }
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private muted = false;
+  private muted = readStoredMuted();
+  private masterVolume = readStoredVolume();
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -23,10 +47,33 @@ class SoundEngine {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(AUDIO_MUTED_KEY, String(muted));
+      }
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
   }
 
   isMuted(): boolean {
     return this.muted;
+  }
+
+  setVolume(volume: number): void {
+    const clamped = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
+    this.masterVolume = clamped;
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(AUDIO_VOLUME_KEY, String(clamped));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  getVolume(): number {
+    return this.masterVolume;
   }
 
   private playTone(
@@ -37,6 +84,8 @@ class SoundEngine {
     volume = 0.08,
     delay = 0
   ): void {
+    const effectiveVolume = volume * this.masterVolume;
+    if (effectiveVolume <= 0.0002) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -49,7 +98,7 @@ class SoundEngine {
     osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.015, duration * 0.2));
+    gain.gain.linearRampToValueAtTime(effectiveVolume, now + Math.min(0.015, duration * 0.2));
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -107,11 +156,6 @@ class SoundEngine {
   /** Crisp clock tick for final 10 seconds */
   timerTick(): void {
     this.playTone(880, 740, 0.045, 'square', 0.04);
-  }
-
-  /** Playful pop for spectator emoji */
-  emojiPop(): void {
-    this.playTone(420, 780, 0.09, 'triangle', 0.085);
   }
 
   /** Soft two-note notification ping for unread chat messages */

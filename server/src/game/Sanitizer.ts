@@ -1,9 +1,17 @@
 import { PrivatePlayerInfo, PublicPlayer, SanitizedRoomState } from '../../../shared/types';
-import { InternalPlayer, InternalRoom } from './GameEngine';
+import {
+  canElfoOscuroAttackThisNight,
+  InternalPlayer,
+  InternalRoom,
+  isEvilRole
+} from './GameEngine';
 
 export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): SanitizedRoomState {
   const viewer = room.players.find((p) => p.id === viewerId);
   const revealAllRoles = room.phase === 'GAME_OVER';
+  const capturedElfoIds = new Set(
+    room.history.map((h) => h.capturedElfoId).filter((id): id is string => Boolean(id))
+  );
 
   const players: PublicPlayer[] = room.players.map((p: InternalPlayer) => {
     const base: PublicPlayer = {
@@ -17,10 +25,9 @@ export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): Sa
       hasSubmittedClue: p.hasSubmittedClue,
       hasSubmittedNightAction: p.hasSubmittedNightAction,
       readyForNextPhase: p.readyForNextPhase,
-      eliminatedRound: p.eliminatedRound,
-      spectatorEmojiUsedThisRound: p.spectatorEmojiUsedThisRound
+      eliminatedRound: p.eliminatedRound
     };
-    if (revealAllRoles && p.role) {
+    if ((revealAllRoles || capturedElfoIds.has(p.id)) && p.role) {
       base.revealedRole = p.role;
     }
     return base;
@@ -30,17 +37,30 @@ export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): Sa
   let submittedNightTargetId: string | null = null;
   if (viewer && room.phase === 'NIGHT_ACTIONS') {
     if (meRole === 'GRINCH') submittedNightTargetId = room.nightSubmissions.grinchTargetId;
+    if (meRole === 'ELFO_OSCURO') submittedNightTargetId = room.nightSubmissions.elfoTargetId;
     if (meRole === 'DUENDE') submittedNightTargetId = room.nightSubmissions.duendeTargetId;
     if (meRole === 'SANTA') submittedNightTargetId = room.nightSubmissions.santaTargetId;
+  }
+
+  let ally: InternalPlayer | null = null;
+  if (meRole === 'GRINCH') {
+    ally = room.players.find((p) => p.role === 'ELFO_OSCURO') || null;
+  } else if (meRole === 'ELFO_OSCURO') {
+    ally = room.players.find((p) => p.role === 'GRINCH') || null;
   }
 
   const me: PrivatePlayerInfo = {
     playerId: viewerId,
     role: meRole,
     secretCategory:
-      room.settings.secretWordEnabled && meRole === 'GRINCH' ? room.secretCategory : null,
+      room.settings.secretWordEnabled && isEvilRole(meRole) ? room.secretCategory : null,
     secretWord:
-      room.settings.secretWordEnabled && meRole && meRole !== 'GRINCH' ? room.secretWord : null,
+      room.settings.secretWordEnabled && meRole && !isEvilRole(meRole) ? room.secretWord : null,
+    allyPlayerId: ally ? ally.id : null,
+    allyName: ally ? ally.name : null,
+    allyRole: ally ? ally.role : null,
+    elfoCanAttackThisNight:
+      meRole === 'ELFO_OSCURO' && Boolean(viewer?.alive) && canElfoOscuroAttackThisNight(room),
     canDuendeSaveSelf:
       meRole === 'DUENDE' ? room.duendeLastSavedSelfRound !== room.round - 1 : false,
     submittedNightTargetId,
@@ -49,7 +69,7 @@ export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): Sa
       Boolean(viewer?.alive) &&
       room.settings.secretWordEnabled &&
       Boolean(room.secretWord) &&
-      room.phase === 'NIGHT_ACTIONS',
+      (room.phase === 'DAY_DEBATE' || room.phase === 'NIGHT_ACTIONS'),
     grinchLastGuessFailedRound: null,
     santaLastResult: null
   };
@@ -76,13 +96,19 @@ export function sanitizeStateForPlayer(room: InternalRoom, viewerId: string): Sa
     settings: room.settings,
     players,
     clues: visibleClues,
+    suspicion: {
+      votesByPlayerId: { ...room.suspicionVotes },
+      suspectedPlayerId: room.suspectedPlayerId,
+      suspectedPlayerName: room.suspectedPlayerName,
+      suspectedVoteCount: room.suspectedVoteCount,
+      wasTie: room.suspicionWasTie
+    },
     morningReport: room.morningReport,
     history: room.history,
     winner: room.winner,
     winReason: room.winReason,
     winCause: room.winCause,
     chat: visibleChat,
-    spectatorEmojis: room.spectatorEmojis,
     me
   };
 }

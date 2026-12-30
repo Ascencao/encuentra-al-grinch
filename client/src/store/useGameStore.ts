@@ -99,6 +99,7 @@ interface GameStore {
   grinchGuessFeedback: string | null;
   notice: string | null;
   muted: boolean;
+  volume: number;
   rulesOpen: boolean;
   chatOpen: boolean;
   hasUnreadChat: boolean;
@@ -111,6 +112,7 @@ interface GameStore {
   setGrinchGuessFeedback: (msg: string | null) => void;
   setNotice: (msg: string | null) => void;
   toggleMuted: () => void;
+  setVolume: (v: number) => void;
   setRulesOpen: (open: boolean) => void;
   setChatOpen: (open: boolean) => void;
   setSelectedPlayerId: (id: string | null) => void;
@@ -125,14 +127,13 @@ interface GameStore {
   leaveLocal: () => void;
   markReady: () => void;
   submitClue: (text: string) => Promise<boolean>;
+  voteSuspicion: (targetId: string | null) => Promise<boolean>;
   guessSecretWord: (guess: string) => Promise<{ ok: boolean; won?: boolean; error?: string }>;
   submitNightAction: (targetId: string | null) => Promise<boolean>;
-  sendSpectatorEmoji: (emoji: string) => Promise<boolean>;
   sendChat: (text: string) => Promise<boolean>;
 }
 
 let lastPhaseSeen: GamePhase | null = null;
-let lastEmojiCount = 0;
 let lastSeenChatId: string | null = null;
 
 const INITIAL_URL_SALA =
@@ -155,7 +156,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   chatError: null,
   grinchGuessFeedback: null,
   notice: null,
-  muted: false,
+  muted: soundEngine.isMuted(),
+  volume: soundEngine.getVolume(),
   rulesOpen: false,
   chatOpen: false,
   hasUnreadChat: false,
@@ -274,11 +276,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
         lastSeenChatId = latestMsg.id;
       }
 
-      if (nextState.spectatorEmojis.length > lastEmojiCount) {
-        soundEngine.emojiPop();
-      }
-      lastEmojiCount = nextState.spectatorEmojis.length;
-
       const prevRound = get().room?.round ?? 0;
       const clockOffsetMs =
         typeof nextState.serverNow === 'number' ? nextState.serverNow - Date.now() : get().clockOffsetMs;
@@ -329,6 +326,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     soundEngine.setMuted(next);
     if (!next) soundEngine.clayTap();
     set({ muted: next });
+  },
+
+  setVolume: (volume) => {
+    const clamped = Math.max(0, Math.min(1, volume));
+    soundEngine.setVolume(clamped);
+    if (clamped > 0 && get().muted) {
+      soundEngine.setMuted(false);
+      set({ volume: clamped, muted: false });
+      return;
+    }
+    set({ volume: clamped });
   },
 
   setRulesOpen: (rulesOpen) => {
@@ -482,6 +490,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
     }),
 
+  voteSuspicion: (targetId) =>
+    new Promise((resolve) => {
+      const socket = get().socket;
+      if (!socket || !socket.connected) {
+        set({ error: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
+        return resolve(false);
+      }
+      socket.emit('day:voteSuspicion', targetId, (res: { ok: boolean; error?: string }) => {
+        if (res?.ok) {
+          soundEngine.clayTap();
+          set({ error: null });
+          resolve(true);
+        } else {
+          set({ error: res?.error || 'No se pudo registrar el voto de sospecha.' });
+          resolve(false);
+        }
+      });
+    }),
+
   guessSecretWord: (guess) =>
     new Promise((resolve) => {
       const socket = get().socket;
@@ -506,8 +533,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             } else {
               soundEngine.clayTap();
               set({
-                grinchGuessFeedback:
-                  'No es esa palabra. Podrás volver a intentarlo en la siguiente ronda.'
+                grinchGuessFeedback: 'No era la palabra correcta. El Polo Norte gana.'
               });
             }
             resolve(res);
@@ -534,25 +560,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
           resolve(true);
         } else {
           set({ error: res?.error || 'Acción no válida.' });
-          resolve(false);
-        }
-      });
-    }),
-
-  sendSpectatorEmoji: (emoji) =>
-    new Promise((resolve) => {
-      const socket = get().socket;
-      if (!socket || !socket.connected) {
-        set({ error: 'Sin conexión con el servidor. Espera un momento e intenta de nuevo.' });
-        return resolve(false);
-      }
-      socket.emit('spectator:emoji', emoji, (res: { ok: boolean; error?: string }) => {
-        if (res?.ok) {
-          soundEngine.emojiPop();
-          set({ error: null });
-          resolve(true);
-        } else {
-          set({ error: res?.error || 'No puedes enviar más emojis en esta ronda.' });
           resolve(false);
         }
       });

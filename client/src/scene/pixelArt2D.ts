@@ -407,6 +407,9 @@ function gpArms(
     });
   } else {
     const lift = wave ? -2 : 0;
+    // 1E: subtle 1px occlusion behind/around profile arm to separate arm from torso
+    g.rect(17, 30 + lift, 1, 13, dk);
+    g.rect(24, 31 + lift, 1, 11, sh);
     for (let r = 0; r < 11; r += 1) {
       const st = striped && r % 4 < 2;
       g.rect(18, 30 + r + lift, 6, 1, st ? C.red : hi);
@@ -414,6 +417,7 @@ function gpArms(
     }
     g.rect(18, 41 + lift, 6, 2, cuff);
     g.rect(19, 43 + lift, 5, 3, skin.base);
+    g.rect(19, 45 + lift, 5, 1, skin.sh);
   }
 }
 
@@ -776,10 +780,14 @@ function drawVillagerBody(
     }
 
     const lift = wave ? -2 : 0;
+    // 1E: 1px occlusion shadow separating profile arm from sweater/coat torso
+    g.rect(17, 30 + lift, 1, 13, dk);
+    g.rect(24, 31 + lift, 1, 11, sh);
     g.rect(18, 30 + lift, 6, 11, hi);
     g.rect(18, 30 + lift, 2, 11, sh);
     g.rect(18, 41 + lift, 6, 2, isSweater ? C.snow : sh);
     g.rect(19, 43 + lift, 5, 3, skin.base);
+    g.rect(19, 45 + lift, 5, 1, skin.sh);
   }
 }
 
@@ -1389,8 +1397,13 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
         g.rect(20, 29, 4, 9, C.snow);
         g.rect(23, 29, 1, 9, C.snowSh);
       }
+      // 1A: Scruffy green fur neck ruff peeking over stolen Santa collar
       g.rect(13, 26, 18, 4, C.snow);
       g.rect(13, 29, 18, 1, C.snowSh);
+      g.rect(15, 25, 14, 3, C.grinch);
+      g.set(16, 27, C.grinchHi);
+      g.set(21, 28, C.grinchSh);
+      g.set(26, 27, C.grinchHi);
 
       g.ellipse(21.5, 19.5, 8.8, 8.2, C.grinch);
       g.ellipse(21.5, 18.2, 7.6, 6.4, C.grinchHi);
@@ -1401,20 +1414,22 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(31, 21, 2, 1, C.grinch);
       g.rect(15, 26, 14, 1, C.grinchSh);
       if (view === 'front') {
-        g.rect(15, 16, 4, 1, C.grinchDk);
-        g.rect(18, 17, 2, 1, C.grinchDk);
-        g.rect(25, 16, 4, 1, C.grinchDk);
-        g.rect(24, 17, 2, 1, C.grinchDk);
+        // 1A: Sharper arched mischievous brows + contrast smirk
+        g.rect(15, 15, 3, 1, C.grinchDk);
+        g.rect(17, 16, 3, 1, C.ink);
+        g.rect(26, 15, 3, 1, C.grinchDk);
+        g.rect(24, 16, 3, 1, C.ink);
         g.rect(16, 18, 3, 4, C.eyeDk);
         g.rect(16, 18, 2, 2, C.grinchEye);
         g.set(17, 19, C.eyeDk);
         g.rect(25, 18, 3, 4, C.eyeDk);
         g.rect(26, 18, 2, 2, C.grinchEye);
         g.set(26, 19, C.eyeDk);
-        g.rect(18, 24, 8, 1, C.grinchDk);
+        g.rect(18, 24, 8, 1, C.ink);
         g.set(17, 23, C.grinchDk);
-        g.set(26, 23, C.grinchDk);
+        g.set(26, 23, C.ink);
         g.set(27, 22, C.grinchDk);
+        g.set(25, 23, C.white);
       } else {
         g.rect(14, 16, 16, 9, C.grinchSh);
         g.rect(16, 16, 12, 7, C.grinch);
@@ -1422,6 +1437,16 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       applyRoleP2Hair(g, view, HAIR_GRINCH);
       g.rect(11, 11, 22, 4, C.snow);
       g.rect(11, 14, 22, 1, C.snowSh);
+      // 1A: Wild green fur tufts poking out below the hat rim (readable in both front & back)
+      g.rect(9, 14, 3, 3, HAIR_GRINCH.mid);
+      g.set(9, 14, HAIR_GRINCH.hi);
+      g.rect(32, 14, 3, 3, HAIR_GRINCH.mid);
+      g.set(34, 14, HAIR_GRINCH.hi);
+      if (view === 'back') {
+        g.rect(13, 15, 4, 3, HAIR_GRINCH.hi);
+        g.rect(20, 15, 5, 4, HAIR_GRINCH.mid);
+        g.rect(27, 15, 4, 3, HAIR_GRINCH.hi);
+      }
       for (let y = 5; y <= 10; y += 1) {
         const t = (y - 5) / 5;
         const hw = Math.round(4 + t * 6.5);
@@ -1460,6 +1485,8 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(13, 39, 17, 3, C.belt);
       g.rect(26, 38, 4, 5, C.gold);
       g.rect(15, 26, 14, 4, C.snow);
+      g.rect(17, 25, 10, 3, C.grinch);
+      g.set(22, 27, C.grinchHi);
       g.rect(18, 30, 6, 11, C.redHi);
       g.rect(18, 30, 2, 11, C.redSh);
       g.rect(18, 41, 6, 2, C.snow);
@@ -1469,15 +1496,21 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.ellipse(22.6, 19.6, 6.0, 6.0, C.grinch);
       g.rect(14, 20, 2, 3, C.grinchSh);
       g.rect(29, 20, 2, 2, C.grinch);
-      g.rect(24, 16, 4, 1, C.grinchDk);
+      g.rect(24, 15, 3, 1, C.grinchDk);
+      g.rect(26, 16, 3, 1, C.ink);
       g.rect(25, 18, 3, 4, C.eyeDk);
       g.rect(26, 18, 2, 2, C.grinchEye);
       g.set(27, 19, C.eyeDk);
-      g.rect(25, 24, 4, 1, C.grinchDk);
+      g.rect(25, 24, 4, 1, C.ink);
       g.set(24, 23, C.grinchDk);
+      g.set(28, 23, C.white);
       applyRoleP2Hair(g, 'right', HAIR_GRINCH);
       g.rect(13, 11, 18, 4, C.snow);
       g.rect(13, 14, 18, 1, C.snowSh);
+      // 1A: Green tufts poking out front & nape in profile
+      g.rect(11, 14, 3, 3, HAIR_GRINCH.mid);
+      g.set(11, 14, HAIR_GRINCH.hi);
+      g.rect(29, 14, 3, 2, HAIR_GRINCH.hi);
       for (let y = 5; y <= 10; y += 1) {
         const t = (y - 5) / 5;
         const xL = Math.round(14 + (1 - t) * 2);
@@ -1544,6 +1577,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       if (view === 'front') {
         g.rect(18, 38, 8, 5, C.gold);
         g.rect(18, 38, 8, 1, C.goldHi);
+        g.set(19, 38, C.white); // 1C: specular glint on Santa buckle
         g.rect(20, 39, 4, 3, C.belt);
         g.rect(20, 29, 4, 9, C.snow);
         g.rect(23, 29, 1, 9, C.snowSh);
@@ -1566,11 +1600,15 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
         g.set(27, 20, C.eyeIris);
         g.rect(13, 21, 3, 2, C.blush);
         g.rect(28, 21, 3, 2, C.blush);
+        // 1C: Sculpted 2-lobe mustache + deeper lower beard separation
         g.ellipse(21.5, 28, 7.2, 5.5, C.snow);
         g.rect(14, 23, 16, 5, C.snow);
         g.rect(15, 30, 14, 3, C.snowSh);
-        g.rect(17, 32, 10, 2, C.snowSh);
-        g.rect(16, 23, 12, 2, C.white);
+        g.rect(17, 32, 10, 2, C.snowDk);
+        g.rect(15, 23, 6, 2, C.white);
+        g.rect(23, 23, 6, 2, C.white);
+        g.rect(16, 25, 4, 1, C.snowSh);
+        g.rect(24, 25, 4, 1, C.snowSh);
         g.rect(20, 25, 4, 1, C.mouthPk);
       } else {
         applyRoleP3Hair(g, 'back', HAIR_PALETTES.blanco);
@@ -1613,6 +1651,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(12, 47, 20, 1, C.snowSh);
       g.rect(13, 39, 18, 3, C.belt);
       g.rect(27, 38, 4, 5, C.gold);
+      g.set(28, 38, C.white);
       g.rect(15, 26, 14, 4, C.snow);
       g.rect(18, 30, 6, 11, C.redHi);
       g.rect(18, 30, 2, 11, C.redSh);
@@ -1628,8 +1667,9 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.set(26, 17, C.white);
       g.rect(24, 21, 3, 2, C.blush);
       g.rect(23, 23, 8, 9, C.snow);
-      g.rect(25, 31, 6, 3, C.snowSh);
-      g.rect(26, 23, 5, 2, C.white);
+      g.rect(25, 31, 6, 3, C.snowDk);
+      g.rect(26, 23, 6, 2, C.white);
+      g.rect(27, 25, 5, 1, C.snowSh);
       g.rect(13, 10, 18, 4, C.snow);
       g.rect(13, 13, 18, 1, C.snowSh);
       for (let y = 4; y <= 9; y += 1) {
@@ -1664,6 +1704,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
           const bellX = flip ? toeX + 7 : toeX;
           g.rect(bellX, 56, 2, 2, C.gold);
           g.set(bellX, 56, C.goldHi);
+          g.set(bellX + 1, 57, C.goldDk); // 1B: bell depth shadow
         } else {
           g.rect(x0, 60, 7, 2, C.elfDk);
         }
@@ -1710,6 +1751,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(12, 27, 20, 3, C.red);
       for (let x = 13; x <= 29; x += 4) {
         g.rect(x, 30, 3, 2, C.red);
+        g.set(x, 32, C.redDk); // 1B: scalloped collar contrast edge
         g.set(x + 1, 31, C.goldHi);
       }
 
@@ -1752,6 +1794,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       }
       g.ellipse(30, 5, 2.2, 2.2, C.gold);
       g.set(29, 4, C.goldHi);
+      g.set(31, 6, C.goldDk); // 1B: hat bell shading
     } else {
       for (let y = 47; y < 53; y += 1) {
         g.rect(17, y, 5, 1, y % 2 === 0 ? C.snowSh : C.redSh);
@@ -1768,6 +1811,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(20, 60, 11, 2, C.elfDk);
       g.rect(30, 56, 2, 2, C.gold);
       g.set(30, 56, C.goldHi);
+      g.set(31, 57, C.goldDk);
       for (let y = 27; y <= 46; y += 1) {
         const t = (y - 27) / 19;
         const xL = Math.round(14 - t * 2);
@@ -1805,6 +1849,167 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       }
       g.ellipse(10, 5, 2.2, 2.2, C.gold);
       g.set(9, 4, C.goldHi);
+      g.set(11, 6, C.goldDk);
+    }
+  } else if (role === 'ELFO_OSCURO') {
+    // ELFO OSCURO: Grinch's dark violet secuaz (distinct from teal Duende & green Grinch)
+    const dHi = '#9c66e8';
+    const dMid = '#6b2fb3';
+    const dSh = '#441a7a';
+    const dDk = '#260d47';
+    const trim = '#1e1330';
+    const trimHi = '#3a2858';
+    const skinD = { hi: '#ebdcf0', base: '#d6c4dc', sh: '#a692b0' };
+    const darkHair: HairPalette = { top: '#6d5499', hi: '#4c386e', mid: '#2a1c42', dk: '#160d26' };
+
+    if (view === 'front' || view === 'back') {
+      const cx = 21.5;
+      [13, 24].forEach((x0, idx) => {
+        const flip = idx === 1;
+        for (let y = 47; y < 53; y += 1) {
+          g.rect(x0 + 1, y, 5, 1, y % 2 === 0 ? trimHi : dMid);
+        }
+        g.rect(x0, 52, 7, 2, trim);
+        g.rect(x0, 54, 7, 5, dMid);
+        g.rect(x0 + 1, 54, 2, 5, dHi);
+        g.rect(x0 + 5, 54, 2, 5, dSh);
+        if (view === 'front') {
+          const toeX = flip ? x0 : x0 - 2;
+          g.rect(toeX, 58, 9, 3, dMid);
+          g.rect(toeX + 1, 58, 3, 2, dHi);
+          g.rect(toeX, 60, 9, 2, dDk);
+          const bellX = flip ? toeX + 7 : toeX;
+          g.rect(bellX, 56, 2, 2, C.gold);
+        } else {
+          g.rect(x0, 60, 7, 2, dDk);
+        }
+      });
+      [-1, 1].forEach((side) => {
+        const lift = wave && side > 0 ? -3 : 0;
+        const sx = side < 0 ? 10 : 29;
+        for (let r = 0; r < 12; r += 1) {
+          const shift = Math.floor(r / 4) * side;
+          g.rect(sx + shift, 30 + r + lift, 5, 1, dMid);
+          g.set(sx + shift + (side < 0 ? 0 : 4), 30 + r + lift, dSh);
+          g.set(sx + shift + (side < 0 ? 1 : 2), 30 + r + lift, dHi);
+        }
+        const cxArm = side < 0 ? 8 : 31;
+        g.rect(cxArm, 41 + lift, 5, 2, trim);
+        const hx = side < 0 ? 8 : 32;
+        g.rect(hx, 43 + lift, 4, 3, skinD.base);
+        g.rect(hx, 45 + lift, 4, 1, skinD.sh);
+      });
+      for (let y = 27; y <= 46; y += 1) {
+        const t = (y - 27) / 19;
+        const halfW = Math.round(7.5 + t * 4.5);
+        const x0 = Math.round(cx - halfW);
+        const w = halfW * 2 + 1;
+        g.rect(x0, y, w, 1, dMid);
+        g.rect(x0, y, 2, 1, dSh);
+        g.rect(x0 + w - 2, y, 2, 1, dSh);
+        g.rect(x0 + 3, y, 2, 1, dHi);
+        g.rect(x0 + w - 5, y, 2, 1, dHi);
+      }
+      for (let x = 10; x <= 32; x += 4) {
+        g.rect(x, 45, 3, 2, trim);
+        g.set(x + 1, 47, '#b87cff');
+      }
+      g.rect(12, 39, 20, 3, trim);
+      if (view === 'front') {
+        g.rect(19, 38, 6, 5, C.gold);
+        g.rect(20, 39, 4, 3, dDk);
+      }
+      g.rect(12, 27, 20, 3, trim);
+      for (let x = 13; x <= 29; x += 4) {
+        g.rect(x, 30, 3, 2, trimHi);
+        g.set(x + 1, 31, '#b87cff');
+      }
+
+      g.ellipse(21.5, 19.5, 8.6, 8.0, skinD.base);
+      g.ellipse(21.5, 18.2, 7.6, 6.4, skinD.hi);
+      g.ellipse(21.5, 19.6, 7.4, 6.2, skinD.base);
+      g.rect(15, 26, 14, 1, skinD.sh);
+      if (view === 'front') {
+        // Dark domino mask + glowing golden eyes
+        g.rect(14, 16, 16, 5, trim);
+        g.rect(16, 17, 3, 3, C.grinchEye);
+        g.set(17, 18, trim);
+        g.rect(25, 17, 3, 3, C.grinchEye);
+        g.set(26, 18, trim);
+        // Mischievous smirk
+        g.rect(18, 23, 8, 1, dDk);
+        g.set(26, 22, dDk);
+        applyRoleP2Hair(g, 'front', darkHair);
+      } else {
+        applyRoleP2Hair(g, 'back', darkHair);
+      }
+      // Pointy elf ears
+      g.rect(9, 18, 4, 3, skinD.base);
+      g.rect(8, 17, 3, 2, skinD.hi);
+      g.rect(10, 20, 3, 1, skinD.sh);
+      g.rect(31, 18, 4, 3, skinD.base);
+      g.rect(33, 17, 3, 2, skinD.hi);
+      g.rect(31, 20, 3, 1, skinD.sh);
+
+      // Dark pointed elf hat
+      g.rect(11, 11, 22, 4, trim);
+      for (let x = 12; x <= 30; x += 4) g.rect(x, 14, 2, 2, trimHi);
+      for (let y = 3; y <= 10; y += 1) {
+        const t = (y - 3) / 7;
+        const hw = Math.round(2.5 + t * 8.0);
+        const cxH = Math.round(21.5 + (1 - t) * 5.0);
+        g.rect(cxH - hw, y, hw * 2, 1, dMid);
+        g.rect(cxH - hw + 1, y, 2, 1, dHi);
+        g.rect(cxH + hw - 2, y, 2, 1, dSh);
+      }
+      g.ellipse(30, 5, 2.2, 2.2, '#b87cff');
+    } else {
+      for (let y = 47; y < 53; y += 1) {
+        g.rect(17, y, 5, 1, y % 2 === 0 ? trim : dSh);
+        g.rect(21, y, 5, 1, y % 2 === 0 ? trimHi : dMid);
+      }
+      g.rect(16, 52, 6, 2, trim);
+      g.rect(16, 54, 7, 6, dDk);
+      g.rect(16, 59, 9, 3, dDk);
+      g.rect(20, 52, 7, 2, trimHi);
+      g.rect(20, 54, 7, 5, dMid);
+      g.rect(21, 54, 2, 5, dHi);
+      g.rect(20, 58, 11, 3, dMid);
+      g.rect(20, 60, 11, 2, dDk);
+      for (let y = 27; y <= 46; y += 1) {
+        const t = (y - 27) / 19;
+        const xL = Math.round(14 - t * 2);
+        const xR = Math.round(28 + t * 2);
+        g.rect(xL, y, xR - xL + 1, 1, dMid);
+        g.rect(xL, y, 2, 1, dSh);
+        g.rect(xR - 1, y, 2, 1, dHi);
+      }
+      g.rect(12, 45, 19, 2, trim);
+      g.rect(13, 39, 17, 3, trim);
+      g.rect(26, 38, 4, 5, C.gold);
+      g.rect(14, 27, 16, 4, trim);
+      g.rect(18, 30, 6, 11, dHi);
+      g.rect(18, 30, 2, 11, dSh);
+      g.rect(18, 41, 6, 2, trim);
+      g.rect(19, 43, 5, 3, skinD.base);
+      g.ellipse(22.5, 19.5, 7.6, 8.0, skinD.base);
+      g.ellipse(23.2, 18.4, 6.2, 6.2, skinD.hi);
+      g.ellipse(22.6, 19.6, 6.0, 6.0, skinD.base);
+      applyRoleP2Hair(g, 'right', darkHair);
+      g.rect(16, 19, 5, 3, skinD.base);
+      g.rect(14, 18, 4, 2, skinD.hi);
+      g.rect(24, 16, 6, 5, trim);
+      g.rect(26, 17, 3, 3, C.grinchEye);
+      g.rect(26, 23, 4, 1, dDk);
+      g.rect(13, 11, 18, 4, trim);
+      for (let y = 3; y <= 10; y += 1) {
+        const t = (y - 3) / 7;
+        const xL = Math.round(11 + t * 3);
+        const xR = Math.round(18 + t * 12);
+        g.rect(xL, y, xR - xL + 1, 1, dMid);
+        g.rect(xR - 1, y, 2, 1, dHi);
+      }
+      g.ellipse(10, 5, 2.2, 2.2, '#b87cff');
     }
   } else {
     // RENO
@@ -1892,22 +2097,29 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
         g.set(25, 17, C.white);
         g.rect(13, 21, 3, 2, C.blush);
         g.rect(28, 21, 3, 2, C.blush);
+        // 1D: Soft rosy glow around Rudolph nose
+        g.set(19, 21, C.blushSoft);
+        g.set(24, 21, C.blushSoft);
         g.rect(20, 20, 4, 3, C.red);
         g.rect(20, 20, 2, 1, C.redHi);
         g.set(21, 20, C.white);
         g.rect(19, 24, 6, 1, C.deerDk);
       }
-      // Re-draw antlers cleanly above P2 hair so branches stay sharp
+      // Re-draw antlers cleanly above P2 hair with 1D fork depth shading
       g.rect(15, 8, 2, 5, C.antler);
       g.rect(13, 5, 2, 4, C.antler);
       g.rect(11, 3, 2, 3, C.antlerHi);
       g.rect(15, 4, 2, 3, C.antlerHi);
       g.rect(17, 7, 2, 2, C.antlerDk);
+      g.set(14, 6, C.antlerDk);
+      g.set(16, 9, C.antlerDk);
       g.rect(27, 8, 2, 5, C.antler);
       g.rect(29, 5, 2, 4, C.antler);
       g.rect(31, 3, 2, 3, C.antlerHi);
       g.rect(27, 4, 2, 3, C.antlerHi);
       g.rect(25, 7, 2, 2, C.antlerDk);
+      g.set(29, 6, C.antlerDk);
+      g.set(27, 9, C.antlerDk);
     } else {
       g.rect(17, 47, 5, 5, C.deerSh);
       g.rect(16, 52, 6, 2, C.creamSh);
@@ -1934,6 +2146,7 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(14, 27, 16, 4, C.red);
       g.rect(26, 30, 3, 3, C.gold);
       g.set(26, 30, C.goldHi);
+      g.set(28, 32, C.goldDk);
       g.rect(18, 30, 6, 11, C.deerHi);
       g.rect(18, 30, 2, 11, C.deerSh);
       g.rect(18, 41, 6, 2, C.cream);
@@ -1945,13 +2158,16 @@ function buildRoleGrid(role: Role, view: 'front' | 'right' | 'back', wave: boole
       g.rect(14, 15, 5, 3, C.deerSh);
       g.rect(15, 16, 3, 1, C.cream);
       g.rect(26, 21, 5, 5, C.cream);
+      g.set(29, 23, C.blushSoft);
       g.rect(29, 20, 4, 3, C.red);
       g.set(30, 20, C.white);
       g.rect(25, 17, 3, 4, C.eyeDk);
       g.set(25, 17, C.white);
       g.rect(23, 21, 3, 2, C.blush);
       g.rect(21, 7, 2, 6, C.antler);
+      g.set(22, 9, C.antlerDk);
       g.rect(19, 4, 2, 4, C.antler);
+      g.set(20, 6, C.antlerDk);
       g.rect(17, 2, 2, 3, C.antlerHi);
       g.rect(23, 4, 2, 4, C.antlerHi);
       g.rect(25, 3, 2, 2, C.antlerHi);

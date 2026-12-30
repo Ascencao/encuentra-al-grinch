@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Moon,
   RotateCcw,
+  Search,
   Send,
   Shield,
   Sparkles,
@@ -53,7 +54,9 @@ export const GameHud: React.FC = () => {
     grinchGuessFeedback,
     setGrinchGuessFeedback,
     muted,
+    volume,
     toggleMuted,
+    setVolume,
     setRulesOpen,
     chatOpen,
     setChatOpen,
@@ -61,6 +64,7 @@ export const GameHud: React.FC = () => {
     selectedPlayerId,
     setSelectedPlayerId,
     submitClue,
+    voteSuspicion,
     guessSecretWord,
     submitNightAction,
     markReady,
@@ -77,6 +81,9 @@ export const GameHud: React.FC = () => {
   const [hideSecret, setHideSecret] = useState(false);
   const [showAllRoundsClues, setShowAllRoundsClues] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [submittingClue, setSubmittingClue] = useState(false);
+  const [submittingChat, setSubmittingChat] = useState(false);
+  const [submittingNight, setSubmittingNight] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -111,7 +118,7 @@ export const GameHud: React.FC = () => {
   const readyCount = aliveConnectedPlayers.filter((p) => p.readyForNextPhase).length;
   const myReady = Boolean(mePlayer?.readyForNextPhase);
   const showGrinchWordGuess =
-    room.phase === 'NIGHT_ACTIONS' &&
+    (room.phase === 'DAY_DEBATE' || room.phase === 'NIGHT_ACTIONS') &&
     myRole === 'GRINCH' &&
     isAlive &&
     room.settings.secretWordEnabled &&
@@ -124,19 +131,46 @@ export const GameHud: React.FC = () => {
 
   const handleClueSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await submitClue(clueText);
-    if (ok) setClueText('');
+    if (submittingClue) return;
+    setSubmittingClue(true);
+    try {
+      const ok = await submitClue(clueText);
+      if (ok) setClueText('');
+    } finally {
+      setSubmittingClue(false);
+    }
   };
 
   const handleChatSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await sendChat(chatText);
-    if (ok) setChatText('');
+    if (submittingChat) return;
+    setSubmittingChat(true);
+    try {
+      const ok = await sendChat(chatText);
+      if (ok) setChatText('');
+    } finally {
+      setSubmittingChat(false);
+    }
   };
 
+  const handleNightSubmit = async () => {
+    if (submittingNight || !selectedPlayerId) return;
+    setSubmittingNight(true);
+    try {
+      await submitNightAction(selectedPlayerId);
+    } finally {
+      setSubmittingNight(false);
+    }
+  };
+
+  const isElfoRestingNight = myRole === 'ELFO_OSCURO' && !room.me.elfoCanAttackThisNight;
   const nightActionLabel =
     myRole === 'GRINCH'
       ? 'Atacar objetivo'
+      : myRole === 'ELFO_OSCURO'
+      ? isElfoRestingNight
+        ? 'Confirmar guardia'
+        : 'Atacar objetivo'
       : myRole === 'DUENDE'
       ? 'Proteger objetivo'
       : myRole === 'SANTA'
@@ -311,13 +345,30 @@ export const GameHud: React.FC = () => {
             <span className="hidden sm:inline">Reglas</span>
           </button>
 
-          <button
-            onClick={toggleMuted}
-            className="pixel-btn p-2 bg-px-panel text-px-gold"
-            aria-label="Alternar sonido"
-          >
-            {muted ? <VolumeX className="w-4 h-4 text-px-ice" /> : <Volume2 className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={toggleMuted}
+              className="pixel-btn p-2 bg-px-panel text-px-gold"
+              aria-label="Alternar sonido"
+              title={muted ? 'Activar sonido' : 'Silenciar sonido'}
+            >
+              {muted || volume === 0 ? (
+                <VolumeX className="w-4 h-4 text-px-ice" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={muted ? 0 : Math.round(volume * 100)}
+              onChange={(e) => setVolume(Number(e.target.value) / 100)}
+              aria-label="Volumen maestro"
+              title="Volumen maestro"
+              className="hidden sm:block w-16 accent-[#f7c948] cursor-pointer"
+            />
+          </div>
         </div>
       </header>
 
@@ -377,6 +428,30 @@ export const GameHud: React.FC = () => {
               totalConnected={aliveConnectedPlayers.length}
               className="shrink-0 px-4 py-2 bg-px-panel border-b-2 border-px-surface"
             />
+          )}
+
+          {/* Non-lethal suspicion vote bar in DAY_DEBATE (B-02 + B-06.3) */}
+          {isFullscreenDebate && isAlive && (
+            <SuspicionVoteBar
+              players={alivePlayers}
+              myPlayerId={room.me.playerId}
+              votesByPlayerId={room.suspicion.votesByPlayerId}
+              onVote={(targetId) => void voteSuspicion(targetId)}
+              className="shrink-0 px-4 py-2 bg-px-bg border-b-2 border-px-surface"
+            />
+          )}
+
+          {/* Unified Grinch word guess box in DAY_DEBATE (B-04) */}
+          {isFullscreenDebate && showGrinchWordGuess && (
+            <div className="shrink-0 px-4 py-2 bg-px-panel border-b-2 border-px-surface">
+              <GrinchWordGuessBox
+                canGuess={room.me.grinchCanGuessWord}
+                failedThisRound={room.me.grinchLastGuessFailedRound === room.round}
+                feedback={grinchGuessFeedback}
+                onClearFeedback={() => setGrinchGuessFeedback(null)}
+                onGuess={(word) => guessSecretWord(word)}
+              />
+            </div>
           )}
 
           {/* Integrated clues when fullscreen debate is open */}
@@ -462,6 +537,9 @@ export const GameHud: React.FC = () => {
             <input
               type="text"
               value={chatText}
+              onFocus={(e) =>
+                e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+              }
               onChange={(e) => {
                 setChatText(e.target.value);
                 if (chatError) setChatError(null);
@@ -475,7 +553,8 @@ export const GameHud: React.FC = () => {
             />
             <button
               type="submit"
-              className="pixel-btn px-4 py-2.5 bg-px-gold text-px-ink font-bold text-sm uppercase flex items-center gap-1.5"
+              disabled={submittingChat || !connected}
+              className="pixel-btn px-4 py-2.5 bg-px-gold text-px-ink font-bold text-sm uppercase flex items-center gap-1.5 disabled:opacity-50"
               aria-label="Enviar mensaje"
             >
               <Send className="w-4 h-4" />
@@ -595,9 +674,12 @@ export const GameHud: React.FC = () => {
                         type="text"
                         maxLength={110}
                         value={clueText}
+                        onFocus={(e) =>
+                          e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                        }
                         onChange={(e) => setClueText(e.target.value)}
                         placeholder={
-                          myRole === 'GRINCH'
+                          myRole === 'GRINCH' || myRole === 'ELFO_OSCURO'
                             ? `Improvisa una pista sobre "${room.me.secretCategory}"...`
                             : `Da una pista sin decir "${room.me.secretWord}"...`
                         }
@@ -605,7 +687,7 @@ export const GameHud: React.FC = () => {
                       />
                       <button
                         type="submit"
-                        disabled={!connected}
+                        disabled={submittingClue || !connected}
                         className="pixel-btn px-4 py-2.5 bg-px-gold text-px-ink font-bold text-sm uppercase disabled:opacity-50"
                       >
                         {mePlayer?.hasSubmittedClue ? 'Actualizar' : 'Enviar'}
@@ -665,6 +747,26 @@ export const GameHud: React.FC = () => {
                   totalConnected={aliveConnectedPlayers.length}
                 />
 
+                {isAlive && (
+                  <SuspicionVoteBar
+                    players={alivePlayers}
+                    myPlayerId={room.me.playerId}
+                    votesByPlayerId={room.suspicion.votesByPlayerId}
+                    onVote={(targetId) => void voteSuspicion(targetId)}
+                    className="pixel-subpanel p-2.5"
+                  />
+                )}
+
+                {showGrinchWordGuess && (
+                  <GrinchWordGuessBox
+                    canGuess={room.me.grinchCanGuessWord}
+                    failedThisRound={room.me.grinchLastGuessFailedRound === room.round}
+                    feedback={grinchGuessFeedback}
+                    onClearFeedback={() => setGrinchGuessFeedback(null)}
+                    onGuess={(word) => guessSecretWord(word)}
+                  />
+                )}
+
                 {roundClues.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {roundClues.map((c) => (
@@ -683,19 +785,37 @@ export const GameHud: React.FC = () => {
             {/* NIGHT ACTIONS */}
             {room.phase === 'NIGHT_ACTIONS' && (
               <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm sm:text-base font-bold uppercase text-px-gold flex items-center gap-1.5">
                     <Moon className="w-4 h-4 text-px-ice shrink-0" />
-                    {myRole === 'RENO' ? 'La aldea duerme' : 'Elige objetivo secreto'}
+                    {myRole === 'RENO'
+                      ? 'La aldea duerme'
+                      : isElfoRestingNight
+                      ? 'En guardia (noche impar)'
+                      : 'Elige objetivo secreto'}
                   </h3>
+                  {room.suspicion.suspectedPlayerName ? (
+                    <span className="pixel-tag px-2 py-0.5 text-xs font-bold text-px-gold flex items-center gap-1">
+                      <Search className="w-3.5 h-3.5" />
+                      Sospechoso: {room.suspicion.suspectedPlayerName} ({room.suspicion.suspectedVoteCount})
+                    </span>
+                  ) : room.suspicion.wasTie ? (
+                    <span className="pixel-tag px-2 py-0.5 text-xs font-bold text-px-ice">
+                      Empate en debate (sin marca)
+                    </span>
+                  ) : null}
                 </div>
 
                 {!isAlive ? (
                   <SpectatorBar />
-                ) : myRole === 'RENO' ? (
+                ) : myRole === 'RENO' || isElfoRestingNight ? (
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm sm:text-base text-px-snow">
-                      La aldea duerme. Confirma descanso.
+                      {isElfoRestingNight
+                        ? `Tu ataque se activa en noches pares (Ronda ${room.round + 1}).${
+                            room.me.allyName ? ` Tu líder (${room.me.allyName}) ataca esta noche.` : ''
+                          }`
+                        : 'La aldea duerme. Confirma descanso.'}
                     </p>
                     <button
                       disabled={mePlayer?.hasSubmittedNightAction}
@@ -712,8 +832,10 @@ export const GameHud: React.FC = () => {
                         .filter((p) => p.alive)
                         .map((p) => {
                           const isSelf = p.id === room.me.playerId;
-                          const disabledSelf =
-                            (myRole === 'GRINCH' && isSelf) ||
+                          const isAlly = Boolean(room.me.allyPlayerId && p.id === room.me.allyPlayerId);
+                          const isSuspected = room.suspicion.suspectedPlayerId === p.id;
+                          const disabledTarget =
+                            ((myRole === 'GRINCH' || myRole === 'ELFO_OSCURO') && (isSelf || isAlly)) ||
                             (myRole === 'SANTA' && isSelf) ||
                             (myRole === 'DUENDE' && isSelf && !room.me.canDuendeSaveSelf);
                           const isSaved = room.me.submittedNightTargetId === p.id;
@@ -721,7 +843,7 @@ export const GameHud: React.FC = () => {
                           return (
                             <button
                               key={p.id}
-                              disabled={disabledSelf}
+                              disabled={disabledTarget}
                               onClick={() => {
                                 soundEngine.clayTap();
                                 setSelectedPlayerId(p.id);
@@ -731,11 +853,15 @@ export const GameHud: React.FC = () => {
                                   ? 'bg-px-grinch text-px-ink'
                                   : isPicked
                                   ? 'bg-px-gold text-px-ink'
+                                  : isSuspected
+                                  ? 'bg-px-surface text-px-gold border-px-gold'
                                   : 'bg-px-surface text-px-snow'
                               }`}
                             >
+                              {isSuspected ? '🔍 ' : ''}
                               {p.name}
                               {isSelf ? ' [Tú]' : ''}
+                              {isAlly ? (myRole === 'GRINCH' ? ' [Secuaz]' : ' [Líder]') : ''}
                               {isSaved ? ' ✓' : ''}
                             </button>
                           );
@@ -757,9 +883,11 @@ export const GameHud: React.FC = () => {
                       </span>
                       <button
                         disabled={
-                          !selectedPlayerId || selectedPlayerId === room.me.submittedNightTargetId
+                          submittingNight ||
+                          !selectedPlayerId ||
+                          selectedPlayerId === room.me.submittedNightTargetId
                         }
-                        onClick={() => void submitNightAction(selectedPlayerId)}
+                        onClick={() => void handleNightSubmit()}
                         className="pixel-btn shrink-0 px-3.5 sm:px-4 py-2 bg-px-grinch text-px-ink font-bold text-xs sm:text-sm uppercase disabled:opacity-45"
                       >
                         {selectedPlayerId && selectedPlayerId === room.me.submittedNightTargetId
@@ -881,6 +1009,61 @@ export const GameHud: React.FC = () => {
         </div>
       )}
     </>
+  );
+};
+
+const SuspicionVoteBar: React.FC<{
+  players: { id: string; name: string }[];
+  myPlayerId: string;
+  votesByPlayerId: Record<string, string>;
+  onVote: (targetId: string | null) => void;
+  className?: string;
+}> = ({ players, myPlayerId, votesByPlayerId, onVote, className = '' }) => {
+  const myVote = votesByPlayerId[myPlayerId] || null;
+  const counts = new Map<string, number>();
+  Object.values(votesByPlayerId).forEach((tid) => {
+    counts.set(tid, (counts.get(tid) || 0) + 1);
+  });
+  const totalVotes = Object.keys(votesByPlayerId).length;
+
+  return (
+    <div className={`space-y-1.5 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <span className="font-bold uppercase text-px-gold flex items-center gap-1">
+          <Search className="w-3.5 h-3.5" />
+          Voto de sospecha (no letal · guía para Santa)
+        </span>
+        <span className="text-px-ice">
+          {totalVotes}/{players.length} votos · empate = sin marca
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {players
+          .filter((p) => p.id !== myPlayerId)
+          .map((p) => {
+            const count = counts.get(p.id) || 0;
+            const votedByMe = myVote === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onVote(votedByMe ? null : p.id)}
+                className={`pixel-btn px-2 py-1 text-xs font-bold ${
+                  votedByMe
+                    ? 'bg-px-gold text-px-ink'
+                    : count > 0
+                    ? 'bg-px-surface text-px-gold border-px-gold'
+                    : 'bg-px-surface text-px-snow'
+                }`}
+              >
+                {p.name}
+                {count > 0 ? ` (${count})` : ''}
+                {votedByMe ? ' ★' : ''}
+              </button>
+            );
+          })}
+      </div>
+    </div>
   );
 };
 
