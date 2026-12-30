@@ -10,7 +10,9 @@
     "build:client": "vite build --config client/vite.config.ts",
     "build:server": "tsc -p server/tsconfig.json",
     "start": "node server/dist/server/src/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo": "powershell -ExecutionPolicy Bypass -File scripts/run-demo.ps1",
+    "demo:check": "powershell -ExecutionPolicy Bypass -File scripts/run-demo.ps1 -CheckOnly"
   },
   "dependencies": {
     "express": "^4.21.2",
