@@ -1,55 +1,153 @@
-# Game Design Document (GDD) — Encuentra al Grinch
+# Documento de Diseño de Juego (GDD) — Encuentra al Grinch (v1.2 Unificado)
 
-**Versión:** 1.1 (Actualizada con feedback de `#1029`)  
-**Propietario:** `game-designer`
+* **Proyecto:** Encuentra al Grinch (Aldea Pixel 2D · `2px × 2px`)
+* **Propietario:** `game-designer`
+* **Estado:** v1.2 Unificado (fusiona el código actual, las decisiones de `#1029` y el diseño `B-01` a `B-06`; 2 puntos marcados como pendientes de confirmación final entre versiones).
+* **Gobernanza:** Este documento permanece versionado en el repositorio y se actualiza cada vez que cambie una regla de juego. Ningún cambio de diseño nuevo (`B-01` a `B-06`) se implementa sin aprobación del Gate `#1032`.
 
 ---
 
-## 1. Concepto General
-`Encuentra al Grinch` es un juego web multijugador de deducción social en tiempo real para grupos de **4 a 20 jugadores**. No requiere narrador humano: el servidor coordina fases, temporizadores y resoluciones de forma automática.
+## 1. Visión General y Restricciones Base
 
-## 2. Roles Ocultos y Composición de Sala
+| Parámetro | Especificación | Estado |
+| :--- | :--- | :--- |
+| **Jugadores por sala** | Mínimo 4, máximo 20 | Verificado en `server/src/game/GameEngine.ts` |
+| **Narrador externo** | Ninguno; el motor automatiza todas las fases | Verificado en `README.md` |
+| **Persistencia** | Solo en memoria RAM (sin base de datos) | Verificado en `server/src/store/RoomStore.ts` |
+| **Modo Palabra Secreta** | Activo por defecto; configurable por el anfitrión | Verificado en `GameEngine.ts` |
+| **Límite de rondas / Empate** | Sin límite de rondas; no existe empate de partida (`GRINCH` o `POLO_NORTE`) | **Aprobado (`B-06.2`)** |
+
+---
+
+## 2. Roles Ocultos y Matriz de Información
+
+### 2.1. Distribución base (4 a 8 jugadores — Verificado)
 La asignación es criptográficamente aleatoria (`crypto.randomInt`) e independiente del orden de ingreso:
+* **1 `Grinch`** (Facción: `GRINCH`)
+* **1 `Santa`** (Facción: `POLO_NORTE`)
+* **1 `Duende`** (Facción: `POLO_NORTE`)
+* **Resto (`N - 3`):** `Reno` (Facción: `POLO_NORTE`)
+* **Regla anti-sesgo:** Si el anfitrión define `customCategory` y `customWord`, el motor garantiza que nunca reciba un rol de la facción `GRINCH`.
 
-| Rol | Cantidad | Equipo | Información secreta | Poder / Regla principal |
+### 2.2. Especificación de roles base
+
+| Rol | Facción | Información privada | Acción diurna | Acción nocturna | Restricciones |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`GRINCH`** | `GRINCH` | Solo conoce la **categoría** (`secretCategory`). | Envía pista y debate *(¿botón Adivinar en debate?: ver §7 `B-04`)*. | Ataca a 1 jugador vivo **o** usa botón **Adivinar palabra**. | No puede atacarse a sí mismo. Fallar la adivinanza causa derrota instantánea. |
+| **`SANTA`** | `POLO_NORTE` | Conoce la **`palabra secreta`**. | Envía pista indirecta y debate. | Investiga a 1 jugador vivo. | No puede investigarse a sí mismo. Si muere sin escudo, gana `GRINCH`. |
+| **`DUENDE`** | `POLO_NORTE` | Conoce la **`palabra secreta`**. | Envía pista indirecta y debate. | Protege a 1 jugador vivo (**incluyéndose a sí mismo**). | Prohibido autoprotegerse 2 noches seguidas. |
+| **`RENO`** | `POLO_NORTE` | Conoce la **`palabra secreta`**. | Envía pista indirecta y debate *(¿voto de sospecha?: ver §7 `B-02`)*. | Sin acción nocturna. | Prohibido escribir la `palabra secreta` en su pista. |
+
+### 2.3. `B-01`: Nuevo rol `Elfo Oscuro` para salas de 9 a 20 jugadores *(Diseño por implementar)*
+* **Rol:** `ELFO_OSCURO` (Facción: `GRINCH`, secuaz del `Grinch`).
+* **Activación automática:** En salas de **9 a 20 jugadores** (`1 Grinch + 1 Elfo Oscuro + 1 Santa + 1 Duende + (N - 4) Renos`).
+* **Información privada:** Conoce la identidad del `Grinch` y el `Grinch` conoce al `Elfo Oscuro`. Solo ve la **categoría** de la `palabra secreta`.
+* **Adivinanza de palabra:** Exclusiva del `Grinch`; el `Elfo Oscuro` no puede adivinar la palabra.
+* **Ritmo de ataque (Modalidad `1B`):**
+  * **9 a 12 jugadores:** Ataca solo en **noches pares** (Rondas 2, 4, 6...). Si el `Grinch` no ataca en una noche impar, el `Elfo Oscuro` mantiene su turno normal en la siguiente noche par.
+  * **13 a 20 jugadores:** `Grinch` y `Elfo Oscuro` atacan **todas las noches** (hasta 2 eliminaciones por noche).
+* **Interacción con `Santa`:** Si `Santa` investiga al `Elfo Oscuro`, el `Elfo Oscuro` queda **capturado y eliminado** al amanecer (con rol revelado como capturado) y la partida continúa hasta atrapar al `Grinch`.
+* **Interacción con `Duende`:** Si el `Duende` protege a un jugador atacado por `Grinch` o `Elfo Oscuro`, bloquea todos los ataques sobre ese objetivo esa noche.
+* **Condición de mayoría final (`ONE_VS_ONE`):** Gana `GRINCH` si los atacantes vivos igualan o superan a los vivos de `POLO_NORTE` (`evilAlive >= goodAlive`).
+* **Identidad visual:** Paleta morada exclusiva (`#6b2fb3` / `#2c114d` / borde `#b87cff`) para distinguirlo del `Duende` (turquesa) y del `Grinch` (verde).
+
+---
+
+## 3. Ciclo de Turnos y Flujo de Fases
+
+### 3.1. Diagrama de flujo
+
+```mermaid
+flowchart TD
+    LOBBY["LOBBY (4-20 jugadores + Presets B-03)"] --> REVEAL["ROLE_REVEAL"]
+    REVEAL -->|secretWordEnabled = true| CLUES["DAY_CLUES"]
+    REVEAL -->|secretWordEnabled = false| NIGHT["NIGHT_ACTIONS"]
+    CLUES --> DEBATE["DAY_DEBATE (Chat sin victoria gratuita)"]
+    DEBATE --> NIGHT["NIGHT_ACTIONS (Acciones + Botón Adivinar Grinch)"]
+    NIGHT -->|Grinch usa botón Adivinar| OVER["GAME_OVER"]
+    NIGHT --> RESOLVE["resolveNight()"]
+    RESOLVE -->|Victoria o Inactividad 2 noches B-06.1| OVER
+    RESOLVE -->|Sin ganador| MORNING["MORNING_NARRATION (Sin fuga de Duende B-05)"]
+    MORNING -->|round + 1 / secretWordEnabled = true| CLUES
+    MORNING -->|round + 1 / secretWordEnabled = false| DEBATE
+```
+
+### 3.2. Espectadores eliminados *(Confirmado — sin emojis)*
+* Acceden exclusivamente al **chat privado de eliminados** (`isSpectatorOnly = true`), invisible para jugadores vivos hasta `GAME_OVER`.
+* **`spectator:emoji` eliminado por decisión de Rodmaru:** limpieza en código asignada a **`#1033` (`F2.1`)**.
+
+---
+
+## 4. Temporizadores y Presets (`B-03`)
+
+### 4.1. Perfiles de velocidad en `LOBBY` *(Diseño por implementar)*
+El anfitrión elige un perfil en `LOBBY`. Si modifica cualquier duración manualmente, el selector cambia a `Personalizada`.
+
+| Fase | Rápida | Estándar (Defecto) | Relajada | Rango manual permitido | Avance anticipado |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`ROLE_REVEAL`** | 20 s | 40 s | 55 s | 10 s – 60 s | Todos los conectados pulsan Listo |
+| **`DAY_CLUES`** | 35 s | 60 s | 90 s | 15 s – 120 s | Todos los vivos conectados envían pista |
+| **`DAY_DEBATE`** | 50 s | 90 s | 150 s | 20 s – 240 s | Todos los vivos conectados pulsan Listo |
+| **`NIGHT_ACTIONS`** | 25 s | 45 s | 60 s | 15 s – 120 s | Todos los roles activos vivos conectados actúan |
+| **`MORNING_NARRATION`** | 15 s | 30 s | 45 s | 10 s – 90 s | Todos los vivos conectados pulsan Listo |
+
+### 4.2. Temporizadores de infraestructura *(Verificado)*
+* **Watchdog de fases:** `500 ms` (`server/src/index.ts`).
+* **TTL de sala inactiva:** `30 minutos` en RAM (`RoomStore.ts`).
+* **Gracia de sala vacía:** `60 segundos` (`RoomStore.ts`).
+
+---
+
+## 5. Condiciones de Victoria, Narración y Orden de Resolución
+
+### 5.1. Reglas de palabra secreta y antispoiler *(Verificado + `#1046`)*
+* **Antispoiler en pistas:** En `DAY_CLUES`, el servidor rechaza pistas de jugadores no-Grinch que contengan la palabra secreta normalizada.
+* **Normalización (`matchesSecretWord`):** Ignora mayúsculas, tildes, puntuación y espacios internos sin falsos positivos por subcadenas (`mostaza` ≠ `taza`).
+* **Eliminación de `GRINCH_SAID_WORD` (`#1046` / `B-04`):** Escribir la palabra en el chat de `DAY_DEBATE` ya no otorga victoria gratuita. El `Grinch` solo puede ganar por palabra usando el botón explícito bajo riesgo total.
+
+### 5.2. Catálogo de condiciones de victoria (`WinCause`)
+
+| Código (`WinCause`) | Equipo ganador | Fase | Condición exacta | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| **Grinch** (`GRINCH`) | 1 fijo | Grinch | Ve solo la categoría (`secretCategory`). | Ataca 1 jugador por noche. Puede adivinar la palabra secreta **solo en `NIGHT_ACTIONS`** (botón dedicado). Si falla, pierde al instante. |
-| **Santa** (`SANTA`) | 1 fijo | Polo Norte | Ve la palabra secreta (`secretWord`). | Investiga 1 jugador por noche. Si investiga al Grinch, Polo Norte gana al instante. |
-| **Duende** (`DUENDE`) | 1 fijo | Polo Norte | Ve la palabra secreta (`secretWord`). | Protege 1 jugador vivo por noche, **incluyéndose a sí mismo**. Prohibido autoprotegerse 2 rondas seguidas. |
-| **Reno** (`RENO`) | Resto (`N - 3`) | Polo Norte | Ve la palabra secreta (`secretWord`). | Da pistas, debate y deduce al Grinch (sin votación ni acciones adicionales). |
+| **`SANTA_FOUND_GRINCH`** | `POLO_NORTE` | `NIGHT_ACTIONS` | `Santa` sobrevive la noche e investiga al `Grinch`. | Verificado |
+| **`GRINCH_WRONG_GUESS`** | `POLO_NORTE` | `NIGHT_ACTIONS` *(o `DAY_DEBATE`, ver §7)* | El `Grinch` falla la `palabra secreta` mediante el botón explícito. | Verificado / `#1046` |
+| **`GRINCH_INACTIVE`** | `POLO_NORTE` | `NIGHT_ACTIONS` | La facción `GRINCH` no ejecuta ningún ataque durante **2 noches consecutivas**. | **Diseño (`B-06.1`)** |
+| **`GRINCH_KILLED_SANTA`** | `GRINCH` | `NIGHT_ACTIONS` | `Santa` muere por ataque nocturno sin protección del `Duende`. | Verificado |
+| **`ONE_VS_ONE`** | `GRINCH` | `NIGHT_ACTIONS` | Quedan `<= 2` jugadores vivos (4–8 jugadores) o `evilAlive >= goodAlive` (9–20 jugadores). | Verificado / `B-01` |
+| **`GRINCH_GUESSED_WORD`** | `GRINCH` | `NIGHT_ACTIONS` *(o `DAY_DEBATE`, ver §7)* | El `Grinch` acierta la `palabra secreta` mediante el botón explícito. | Verificado / `#1046` |
 
-* **Regla de palabra personalizada:** Si el anfitrión configura `customCategory` y `customWord`, el servidor garantiza que el anfitrión nunca reciba el rol `GRINCH`.
-* **Brecha detectada en código actual (hecho):** `GameEngine.ts` aún otorga victoria al Grinch si dice la palabra en el chat de `DAY_DEBATE` (`GRINCH_SAID_WORD`). Se creó la tarjeta **`#1046` (`F2.3`)** para restringir la adivinanza exclusivamente a `NIGHT_ACTIONS`.
+### 5.3. Narración matutina sin fuga de información (`B-05` — Diseño por implementar)
+En `MORNING_NARRATION`, el servidor evita revelar la identidad o el objetivo del `Duende`:
+* **Ataque bloqueado (a otro jugador o autosalvación):** `"El Grinch atacó esta noche, pero el Duende bloqueó el ataque. Nadie quedó fuera."`
+* **Sin ataque bloqueado (Duende protegió a alguien no atacado):** `"El Duende vigiló la plaza en silencio."` (no menciona al jugador protegido).
+* **Victoria técnica por inactividad (`B-06.1`):** `"El Grinch se ausentó demasiado tiempo y la aldea quedó fuera de peligro."`
 
-## 3. Flujo de Fases y Temporizadores
+### 5.4. Orden estricto de resolución nocturna (`resolveNight`)
+1. **Inactividad de la facción `GRINCH` (`B-06.1`):** Incrementar contador si ningún atacante envió objetivo; reiniciar a `0` si hubo al menos 1 ataque. Con `2` noches seguidas sin ataque, gana `POLO_NORTE` (`GRINCH_INACTIVE`).
+2. **Ataque vs. Protección (`B-05`):** Comparar objetivo(s) de ataque contra `duendeTarget`. El protegido sobrevive sin revelar su nombre. Los objetivos no protegidos quedan eliminados (`alive = false`).
+3. **Eliminación de `Santa`:** Si `Santa` fue eliminado sin escudo, gana `GRINCH` (`GRINCH_KILLED_SANTA`). La investigación de `Santa` queda anulada.
+4. **Investigación de `Santa`:** Si `Santa` sobrevive e investiga al `Grinch`, gana `POLO_NORTE` (`SANTA_FOUND_GRINCH`). Si `B-01` está activo e investiga al `Elfo Oscuro`, el `Elfo Oscuro` queda capturado y eliminado.
+5. **Mayoría final:** Si no hay ganador previo y `evilAlive >= goodAlive` (o `aliveCount <= 2` en 4–8 jugadores), gana `GRINCH` (`ONE_VS_ONE`).
 
-| Fase (`GamePhase`) | Duración default | Rango permitido | Regla de avance temprano |
+---
+
+## 6. Reglas de Empate y Casos Borde (Consolidado)
+
+| Escenario | Regla definida |
+| :--- | :--- |
+| **Empate de partida / Límite de rondas** | No existe empate de partida ni límite de rondas (`B-06.2`). |
+| **`Grinch` mata a `Santa` y `Santa` atrapa al `Grinch` la misma noche (sin escudo)** | Gana `GRINCH` (`GRINCH_KILLED_SANTA`) por prioridad del paso 3. No se resuelve por velocidad de clic. |
+| **`Grinch` ataca a `Santa`, `Duende` lo salva y `Santa` atrapa al `Grinch`** | Gana `POLO_NORTE` (`SANTA_FOUND_GRINCH`). |
+| **Facción `GRINCH` sin atacar 2 noches seguidas** | Victoria técnica de `POLO_NORTE` (`GRINCH_INACTIVE`, `B-06.1`). |
+| **Desconexión de jugador en partida** | Pasa a `connected = false`, no bloquea avance anticipado y puede reconectar con `reconnectToken`. |
+
+---
+
+## 7. Puntos de Conflicto entre Versiones (Requieren Confirmación Final)
+
+| ID | Punto a confirmar | Versión `#1029` (comentarios recientes) | Versión de referencia (`GDD v1.2`) |
 | :--- | :--- | :--- | :--- |
-| `LOBBY` | Sin límite | N/A | El anfitrión inicia la partida (mínimo 4 jugadores). |
-| `ROLE_REVEAL` | `40 s` | `10–60 s` | Todos los jugadores conectados marcan listo (`phase:ready`). |
-| `DAY_CLUES` | `60 s` | `15–120 s` | Solo si `secretWordEnabled = true`. Todos los vivos conectados envían pista (`day:submitClue`). |
-| `DAY_DEBATE` | `90 s` | `20–240 s` | Todos los vivos conectados marcan listo (`phase:ready`). |
-| `NIGHT_ACTIONS` | `45 s` | `15–120 s` | Todos los roles especiales vivos conectados (`GRINCH`, `SANTA`, `DUENDE`) envían acción. |
-| `MORNING_NARRATION` | `30 s` | `10–90 s` | Todos los vivos conectados marcan listo (`phase:ready`). |
-| `GAME_OVER` | Sin límite | N/A | El anfitrión reinicia a `LOBBY` (`game:restart`) o cierra la sala (`room:close`). |
+| **`B-02`** | **Voto de Sospecha No Letal en `DAY_DEBATE`** | Descartado en `#1019` (*"para el reno dejemoslo como esta"*). | Activo para todos los vivos en `DAY_DEBATE` (asigna Marca de Sospecha visual a Santa; sin marca si hay empate `B-06.3`). |
+| **`B-04`** | **Cuándo aparece el botón Adivinar Palabra del Grinch** | Solo en `NIGHT_ACTIONS` (comentario `#1007`). | Disponible tanto en `DAY_DEBATE` como en `NIGHT_ACTIONS` (botón explícito con riesgo total en ambas fases). |
 
-## 4. Reglas Clave y Resolución de Conflictos
-1. **Antispoiler en pistas:** En `DAY_CLUES`, el servidor rechaza pistas de jugadores no-Grinch que contengan la palabra secreta (normalizada sin tildes, puntuación ni mayúsculas).
-2. **Coincidencia de palabra secreta (`matchesSecretWord`):** Ignora mayúsculas, tildes, signos y espacios internos, evitando falsos positivos por subcadenas dentro de otra palabra (`mostaza` ≠ `taza`).
-3. **Prioridad nocturna actual (`resolveNight` en `GameEngine.ts`):**
-   * Si el Duende protege al objetivo atacado por el Grinch, el objetivo sobrevive (`SAVED` o `SAVED_SELF`).
-   * Si Santa sobrevive (o fue salvado por el Duende) e investigó al Grinch, gana `POLO_NORTE` (`SANTA_FOUND_GRINCH`).
-   * Si el Grinch elimina a Santa sin protección, gana `GRINCH` (`GRINCH_KILLED_SANTA`).
-   * Si quedan 2 jugadores vivos (1 vs 1 con Grinch vivo), gana `GRINCH` (`ONE_VS_ONE`).
-4. **Inacción nocturna:** Si el Grinch no selecciona objetivo antes de `0:00`, ocurre `NO_ATTACK` y nadie es eliminado.
-5. **Espectadores eliminados:** Sus mensajes de chat quedan aislados (`isSpectatorOnly: true`) y solo son visibles para otros jugadores eliminados.
-
-## 5. Condiciones de Victoria (`WinCause`)
-* **`POLO_NORTE` gana por:** `SANTA_FOUND_GRINCH` o `GRINCH_WRONG_GUESS`.
-* **`GRINCH` gana por:** `GRINCH_KILLED_SANTA`, `ONE_VS_ONE` o `GRINCH_GUESSED_WORD` (en `NIGHT_ACTIONS`). *(Tras `#1046`, se retira `GRINCH_SAID_WORD` en `DAY_DEBATE`).*
-
-## 6. Decisiones de Diseño Confirmadas (Rodmaru — `#1029`)
-1. **Rol del Reno (`RENO`):** Se mantiene sin cambios (solo pistas, debate y deducción, sin acciones extra ni votación).
-2. **Colisión simultánea (Grinch ataca a Santa sin escudo y Santa investiga al Grinch en la misma ronda):** Se confirma la **regla actual (Prioridad al Ataque del Grinch)**. Si Santa no fue protegido por el Duende, Santa cae antes de revelar al Grinch y gana `GRINCH`; si el Duende protegió a Santa, Santa sobrevive y gana `POLO_NORTE`. No se usan empates ni resolución por velocidad de clic.
-3. **Espectadores eliminados:** Se elimina `spectator:emoji` (confirmado por Rodmaru); los eliminados disponen únicamente del chat privado de espectadores (`isSpectatorOnly`). Limpieza de código asignada a `#1033` (`F2.1`).
-4. **Mantenimiento de este documento:** `docs/GDD.md` permanece versionado en el repositorio y se actualiza cada vez que cambie una regla de juego.
+> **Nota de backlog:** Una vez confirmados estos dos puntos (y si `B-01`, `B-03`, `B-05` y `B-06` entran al alcance de desarrollo), se crearán las tarjetas técnicas correspondientes en Board 60 para implementarlos en orden por lotes.
